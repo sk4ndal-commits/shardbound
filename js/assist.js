@@ -1,6 +1,6 @@
 // Light aim assist, always on. Turning slows down a little near an enemy, and while you move or aim
 // the view follows part of their sideways movement. It never bends shots and never moves up to the head.
-import { G, isTouch, camera } from './core.js';
+import { G, camera } from './core.js';
 import { profile } from './save.js';
 import { P, eyePos } from './player.js';
 import { W, WEAPONS } from './weapons.js';
@@ -8,7 +8,7 @@ import { drones } from './enemies.js';
 import { losClear } from './level.js';
 
 const CONE = 3 * Math.PI / 180, RANGE = 40; // how far outside the body it reaches (at normal zoom), and how far away
-const SLOW = isTouch ? 0.6 : 0.35, PULL = isTouch ? 0.4 : 0.2;
+const SLOW = 0.35, PULL = 0.2; // the same on mouse and touch
 const NO_PULL = ['sniper', 'rail'];
 const to = new THREE.Vector3(), aim = new THREE.Vector3();
 let target = null, px = 0, pz = 0, lookT = 0;
