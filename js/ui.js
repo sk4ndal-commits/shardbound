@@ -205,14 +205,34 @@ export function lootToast(it) {
   clearTimeout(toastT);
   toastT = setTimeout(() => { box.textContent = ''; }, 4200);
 }
-// ---------- duel kill feed ----------
+// ---------- duels ----------
+let names = ['You', 'Rival']; // the second one comes from the other player: textContent only
+export function setNames(me, foe) { names = [me, foe]; $('dmename').textContent = me; $('dfoename').textContent = foe; }
+// a small plan of an arena
+function plan(map) {
+  const c = { '#': '#5d567e', C: '#cfc6b4', p: '#8d8698', '=': '#b8904a', '<': '#7d6638', '>': '#7d6638', '^': '#7d6638', v: '#7d6638', b: '#ff8a3a', j: '#6fd3ff', A: '#9bffd8', B: '#ff4a6a' };
+  const r = map.flatMap((row, y) => [...row].map((ch, x) => (c[ch] ? `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${c[ch]}"/>` : ''))).join('');
+  return `<svg viewBox="0 0 ${map[0].length} ${map.length}" aria-hidden="true">${r}</svg>`;
+}
+export function renderDuelArenas(list, sel, onPick) {
+  const box = $('dpick');
+  box.innerHTML = list.map(a => `<button data-a="${a.id}" class="${a.id === sel ? 'on' : ''}" aria-pressed="${a.id === sel}">${plan(a.map)}<b>${a.name}</b>${a.desc}</button>`).join('');
+  box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => onPick(b.dataset.a)));
+}
+// rows: [label, mine, theirs]; a value of { icon, name } draws a picture
+export function renderDuelStats(rows) {
+  const box = $('dstats'); box.textContent = '';
+  const cell = (v, cls) => { const e = document.createElement('span'); e.className = cls; if (v && v.icon) e.innerHTML = icon(v.icon, v.name); else e.textContent = v; box.append(e); };
+  for (const [label, me, foe] of [['', ...names], ...rows]) { cell(me, 'you'); cell(label, 'k'); cell(foe, 'rival'); }
+}
 // `src` is a key of NAMES in duel.js ('' if unknown), `name` its readable name.
 export function killFeed(mine, src, name, eye, self) {
   const box = $('feed'), row = document.createElement('div');
-  const you = '<b class="you">You</b>', rival = '<b class="rival">Rival</b>';
-  const how = icon(src || 'skull', name || 'Defeated') + (eye ? icon('eye', 'Eye shot') : '');
+  const who = me => { const b = document.createElement('b'); b.className = me ? 'you' : 'rival'; b.textContent = names[me ? 0 : 1]; return b; };
   row.className = mine ? 'win' : 'loss';
-  row.innerHTML = (self ? '' : mine ? you : rival) + how + (mine ? rival : you); // no killer: their own crystal
+  row.innerHTML = icon(src || 'skull', name || 'Defeated') + (eye ? icon('eye', 'Eye shot') : '');
+  if (!self) row.prepend(who(mine)); // no killer: their own crystal
+  row.append(who(!mine));
   box.append(row);
   while (box.children.length > 4) box.firstChild.remove();
   setTimeout(() => row.remove(), 7000);

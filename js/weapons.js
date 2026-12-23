@@ -256,7 +256,7 @@ function fire(k, second = false) {
     * (it ? RARITY[it.rarity].mult : 1) * (W.frenzyT > 0 ? 1.25 : 1) * (fifth ? 3 : 1);
   const ec = ELEMENTS[el].color, color = new THREE.Color(w.color).lerp(new THREE.Color(ec), 0.65).getHex();
   const hitSet = new Set();
-  if (G.duel) G.shotEnds = [];
+  if (G.duel) { G.shotEnds = []; G.duel.shotHit = false; }
   for (let p = 0; p < w.pellets; p++) {
     const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * spread;
     ndc.set(Math.cos(a) * r, Math.sin(a) * r);
@@ -268,7 +268,7 @@ function fire(k, second = false) {
       width: (w.charge ? 0.06 + 0.1 * k : w.id === 'sniper' ? 0.05 : w.id === 'shotgun' ? 0.02 : 0.03) * (fifth ? 1.8 : 1),
     }, 0, from || origin.clone().add(new THREE.Vector3(0, -0.15, 0)));
   }
-  if (G.duel) { G.send('shot', { w: i, k, c: color, e: G.shotEnds }); G.shotEnds = null; }
+  if (G.duel) { G.send('shot', { w: i, k, c: color, e: G.shotEnds }); G.shotEnds = null; G.duel.st.shots++; if (G.duel.shotHit) G.duel.st.hits++; }
   if (W.mags[i] === 0) startReload();
 }
 function muzzleWorld() {

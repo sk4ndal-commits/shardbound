@@ -90,6 +90,63 @@ export const ARENAS = [
   },
 ];
 
+// Small arenas for duels only. Each is the same when turned half way round, so neither side has an edge.
+// A and B are the two opening spots.
+const { crane, ...EMBER } = ARENAS[1];
+export const DUELS = [
+  {
+    ...ARENAS[0], id: 'crucible', name: 'The Crucible', desc: 'Fight over the high ground.', cost: 0, rune: 0x7dffcf,
+    map: [
+      '###############',
+      '#A..C......b..#',
+      '#...C...C.....#',
+      '#.....C....CC.#',
+      '#.CC..p.v.....#',
+      '#.....===...j.#',
+      '#b.C..===..C.b#',
+      '#.j...===.....#',
+      '#.....^.p..CC.#',
+      '#.CC....C.....#',
+      '#.....C...C...#',
+      '#..b......C..B#',
+      '###############',
+    ],
+  },
+  {
+    ...EMBER, id: 'causeway', name: 'Ash Causeway', desc: 'Long lanes for a steady aim.', cost: 0,
+    map: [
+      '###################',
+      '#A...C....b...C...#',
+      '#....C..C...C.....#',
+      '#.C........>===.j.#',
+      '#...p..C..........#',
+      '#b.....C.p.C.....b#',
+      '#..........C..p...#',
+      '#.j.===<........C.#',
+      '#.....C...C..C....#',
+      '#...C...b....C...B#',
+      '###################',
+    ],
+  },
+  {
+    ...ARENAS[2], id: 'galleries', name: 'Twin Galleries', desc: 'Two balconies over a tight court.', cost: 0,
+    map: [
+      '#################',
+      '#A....C...>=====#',
+      '#.........C.====#',
+      '#..C..b......^..#',
+      '#.C....p..C.....#',
+      '#j...C..C..C...j#',
+      '#.....C..p....C.#',
+      '#..v......b..C..#',
+      '#====.C.........#',
+      '#=====<...C....B#',
+      '#################',
+    ],
+  },
+];
+export const ALL_ARENAS = [...ARENAS, ...DUELS]; // what build() counts through
+
 // ---- lights ----
 const hemi = new THREE.HemisphereLight();
 const sun = new THREE.DirectionalLight();
@@ -228,7 +285,7 @@ const ringTex = canvasTex(256, 256, (g, w) => {
 // ---- level state ----
 export const L = {
   W: 0, D: 0, ox: 0, oz: 0, arena: null, group: null, mats: [],
-  boxes: [], solids: [], blocked: null, hgt: null, floorCells: [], start: { x: 0, z: 0 },
+  boxes: [], solids: [], blocked: null, hgt: null, floorCells: [], start: { x: 0, z: 0 }, spawns: {},
   barrels: [], pads: [], crane: null, floaters: [], runeMats: [],
   level: null, stair: null, cover: [],
 };
@@ -314,11 +371,11 @@ export function build(idx) {
     L.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     L.mats.forEach(m => m.dispose());
   }
-  const A = ARENAS[idx], M = A.map, W = M[0].length, D = M.length;
+  const A = ALL_ARENAS[idx], M = A.map, W = M[0].length, D = M.length;
   Object.assign(L, {
     arena: A, W, D, ox: -W * S / 2, oz: -D * S / 2, group: new THREE.Group(), mats: [], runeMats: [],
     boxes: [], solids: [], blocked: new Uint8Array(W * D), hgt: new Float32Array(W * D),
-    floorCells: [], barrels: [], pads: [], crane: null, floaters: [],
+    floorCells: [], barrels: [], pads: [], crane: null, floaters: [], spawns: {},
     level: new Float32Array(W * D), stair: new Int8Array(W * D), cover: [],
   });
   scene.add(L.group);
@@ -385,6 +442,7 @@ export function build(idx) {
       const m = new THREE.Mesh(padGeo, padM); m.position.set(x, 0.07, z); m.receiveShadow = true;
       L.group.add(m); L.pads.push({ x, z, ring: m });
     } else if (ch === 'P') L.start = { x, z };
+    else if (ch === 'A' || ch === 'B') { L.spawns[ch] = { x, z }; if (ch === 'A') L.start = { x, z }; }
   }
   instanced(walls, wallM);
   instanced(slabs, slabM, slabCols);

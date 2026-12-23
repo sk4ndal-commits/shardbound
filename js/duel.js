@@ -1,8 +1,8 @@
 // 1v1 duels over an invite link. Each player's game runs its own movement and health. Whoever shoots
 // decides what they hit and tells the other game, which takes the damage. The host keeps the score.
 import { G, $, scene, clamp, baseMods, ELEMENTS } from './core.js';
-import { profile } from './save.js';
-import { ARENAS, L, cellX, cellZ, canMove, losClear, removeBarrel } from './level.js';
+import { profile, save, owns } from './save.js';
+import { ARENAS, DUELS, ALL_ARENAS, L, cellX, cellZ, canMove, losClear, removeBarrel } from './level.js';
 import { P, resetPlayer, eyePos, hurtPlayer } from './player.js';
 import { drones, clearEnemies, explode } from './enemies.js';
 import { WEAPONS, SKINS, resetWeapons, addAmmo } from './weapons.js';
@@ -16,7 +16,7 @@ import { initAudio, sfx, sfxAt, music } from './audio.js';
 import * as UI from './ui.js';
 import * as net from './net.js';
 
-const VERSION = 3, WIN = 10, RESPAWN = 3, DELAY = 100;
+const VERSION = 4, WIN = 10, RESPAWN = 3, DELAY = 100;
 // Raise VERSION whenever the messages between the two games change, so an old cached copy can't join a new one.
 // Health points per unit of weapon damage. A player has 100.
 const PVP = { rivet: 12, pistol: 14, shotgun: 11, sniper: 14, rail: 9.5, melee: 10, nade: 7, maul: 10, lance: 6, dome: 10, burn: 5, cast: 5, barrel: 5 };
@@ -29,16 +29,27 @@ const nameOf = src => NAMES[known(src)] || '';
 
 let main = null; // functions from main.js
 let role = null, code = '', linked = false, beat = 0, missed = 0, ready = false, foeReady = false, endTimer = 0;
-const D = { on: false, me: 0, foe: 0, match: 0, life: 0, respawn: 0, sendT: 0, slowT: 0, hit: null, dome: null };
+const D = { on: false, me: 0, foe: 0, match: 0, life: 0, respawn: 0, sendT: 0, slowT: 0, hit: null, dome: null, shotHit: false, st: null, foeSt: null };
+const freshStats = () => ({ shots: 0, hits: 0, kills: {}, streak: 0, best: 0, eyes: 0, taken: 0 });
 let foe = null, pend = null, pendT = 0;
 
 // ---------- checking what the other game sends ----------
 const num = (v, a, b, d = 0) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d);
 const vec = (a, m = 500) => (Array.isArray(a) && a.length === 3 && a.every(v => typeof v === 'number' && isFinite(v)) ? a.map(v => clamp(v, -m, m)) : null);
 const elem = e => (Object.keys(ELEMENTS).includes(e) ? e : 'spark');
+const cleanName = s => [...String(s ?? '').slice(0, 200).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 16).join('');
 const V3 = a => new THREE.Vector3(...a);
 
 // ---------- lobby ----------
+const arenaChoices = () => [...DUELS, ...ARENAS.filter(a => owns(a.id))];
+const arenaNow = () => arenaChoices().find(a => a.id === profile.duelArena) || DUELS[0];
+function showArenas(slot) { // the host can pick before a duel and before a rematch
+  $(slot).appendChild($('dpickbox')); $('dpickbox').hidden = role !== 'host';
+  if (role === 'host') UI.renderDuelArenas(arenaChoices(), arenaNow().id, id => { profile.duelArena = id; save(); showArenas(slot); });
+}
+const foeName = () => look2.name || 'Rival';
+const showNames = () => UI.setNames(cleanName(profile.name) || 'You', foeName());
+const hereText = () => (look2.name || 'Your friend') + ' is here!';
 function lobby(text, o = {}) {
   G.state = 'menu';
   UI.showCard('duel');
@@ -46,7 +57,9 @@ function lobby(text, o = {}) {
   $('dlinkrow').hidden = !o.link;
   $('dlocal').hidden = !(o.link && /^(localhost|127\.|\[::1\])/.test(location.hostname));
   $('dstart').hidden = !o.start; $('djoin').hidden = !o.join; $('dretry').hidden = !o.retry;
-  $('darena').textContent = role === 'host' ? 'Arena: ' + ARENAS[main.arena()].name + '. First to ' + WIN + ' wins.' : 'First to ' + WIN + ' wins.';
+  $('dname').value = profile.name;
+  showArenas('dpickslot');
+  $('darena').textContent = 'First to ' + WIN + ' wins.' + (role === 'guest' ? ' Your friend picks the arena.' : '');
 }
 const inviteLink = () => { const u = new URL(location.href); u.hash = 'duel=' + code; return u.href; };
 export function openHost() {
@@ -65,7 +78,7 @@ function doJoin() {
   lobby('Connecting…');
   net.join(code, { open: opened, msg, fast: snapshot, lost, error: t => { stopBeat(); lobby(t, { join: true }); } });
 }
-const look = () => ({ v: VERSION, attune: profile.attune, skin: profile.skin });
+const look = () => ({ v: VERSION, name: cleanName(profile.name), attune: profile.attune, skin: profile.skin });
 function opened() {
   linked = false; missed = 0; ready = foeReady = false; stopBeat();
   beat = setInterval(() => { net.send('beat', {}); if (++missed > 12) { net.drop(); lost(); } }, 1000);
@@ -91,14 +104,14 @@ export function leave() {
 // ---------- match ----------
 function hostStart() {
   if (role !== 'host' || !linked) return;
-  const m = { arena: main.arena(), match: D.match + 1 };
+  const m = { arena: ALL_ARENAS.indexOf(arenaNow()), match: D.match + 1 };
   net.send('start', { ...m, ...look() });
   begin(m);
 }
 function begin({ arena, match }) {
   clearTimeout(endTimer);
   removeFoe(); clearEnemies(); clearDrops(); clearOverlay(); clearDome();
-  Object.assign(D, { on: true, me: 0, foe: 0, match, life: 0, respawn: 0, sendT: 0, slowT: 0, hit: null });
+  Object.assign(D, { on: true, me: 0, foe: 0, match, life: 0, respawn: 0, sendT: 0, slowT: 0, hit: null, st: freshStats(), foeSt: null });
   UI.clearKills();
   ready = foeReady = false; pend = null;
   G.duel = D; G.duelMenu = false;
@@ -110,10 +123,10 @@ function begin({ arena, match }) {
   makeFoe();
   document.body.classList.add('duel');
   document.title = 'Shardbound';
-  showScore();
+  showNames(); showScore();
   spawn(role === 'host' ? spots.a : spots.b);
   initAudio(); main.enter(); music(true); sfx.wave();
-  UI.banner('Duel', 'First to ' + WIN);
+  UI.banner(ALL_ARENAS[arena].name, 'First to ' + WIN);
 }
 function cleanup() {
   clearTimeout(endTimer);
@@ -132,6 +145,7 @@ function findSpawns() {
   for (let h = 0; h < q.length; h++) for (const n of [q[h] + 1, q[h] - 1, q[h] + L.W, q[h] - L.W]) if (!seen.has(n) && canMove(q[h], n)) { seen.add(n); q.push(n); }
   spots.all = q.sort((x, y) => x - y).filter(k => L.level[k] === 0 && !L.stair[k]).map(k => ({ x: cellX(k % L.W), z: cellZ((k / L.W) | 0) }))
     .filter(s => !L.boxes.some(b => s.x > b.x0 - 0.8 && s.x < b.x1 + 0.8 && s.z > b.z0 - 0.8 && s.z < b.z1 + 0.8) && !L.pads.some(p => Math.hypot(p.x - s.x, p.z - s.z) < 2));
+  if (L.spawns.A && L.spawns.B) { spots.a = L.spawns.A; spots.b = L.spawns.B; return; }
   let best = -1;
   for (const a of spots.all) for (const b of spots.all) {
     const d = Math.hypot(a.x - b.x, a.z - b.z);
@@ -161,6 +175,7 @@ export function died() {
   // no hit from the rival: only a crystal you set off yourself can do that
   const k = D.hit ? { src: D.hit.src, w: D.hit.w, self: false } : { src: 'barrel', w: false, self: true };
   net.send('died', { l: D.life, m: D.match, ...k });
+  D.st.streak = 0;
   UI.killFeed(false, known(k.src), nameOf(k.src), k.w, k.self);
   UI.banner('You fell', (nameOf(k.src) ? nameOf(k.src) + ' · ' : '') + 'back in ' + RESPAWN + ' seconds');
   if (role === 'host') { D.foe++; tellScore(); }
@@ -174,10 +189,27 @@ function checkEnd() {
   if (document.pointerLockElement) document.exitPointerLock();
   UI.banner(won ? 'Victory' : 'Defeat');
   if (won) sfx.upgrade();
-  $('dresult').textContent = won ? 'You won' : 'Your rival won';
+  $('dresult').textContent = won ? 'You won' : (look2.name || 'Your rival') + ' won';
   $('dfinal').textContent = D.me + ' : ' + D.foe;
   $('drematch').disabled = false; $('dagain').textContent = foeReady ? 'Your friend wants a rematch.' : '';
+  showArenas('dpickslot2'); showStats();
+  const m = D.match;
+  setTimeout(() => { if (D.on && D.match === m) { net.send('stats', { m, ...myStats() }); showStats(); } }, 0); // after the last hit is counted
   endTimer = setTimeout(() => { if (D.on && G.state === 'duelover') UI.showCard('dover'); }, 1400);
+}
+function myStats() {
+  const s = D.st, fav = Object.keys(s.kills).sort((a, b) => s.kills[b] - s.kills[a])[0] || '';
+  return { acc: s.shots ? Math.round(s.hits / s.shots * 100) : 0, fav, best: s.best, eyes: s.eyes, taken: Math.round(s.taken) };
+}
+function showStats() {
+  const a = myStats(), b = D.foeSt, fav = id => (id ? { icon: id, name: nameOf(id) } : '–'), their = f => (b ? f(b) : '…');
+  UI.renderDuelStats([
+    ['Accuracy', a.acc + '%', their(s => s.acc + '%')],
+    ['Damage dealt', their(s => s.taken), a.taken], // what you dealt is what they took
+    ['Best weapon', fav(a.fav), their(s => fav(s.fav))],
+    ['Best streak', a.best, their(s => s.best)],
+    ['Eye-shot kills', a.eyes, their(s => s.eyes)],
+  ]);
 }
 function rematch() {
   ready = true; $('drematch').disabled = true;
@@ -189,7 +221,7 @@ function rematch() {
 // ---------- the other player ----------
 const hitMat = new THREE.MeshBasicMaterial();
 const beamMat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
-let look2 = { attune: 'spark', skin: 'rust' };
+let look2 = { attune: 'spark', skin: 'rust', name: '' };
 function makeFoe() {
   const view = makeWayfarer();
   view.root.visible = true;
@@ -234,6 +266,7 @@ G.hitRemote = (d, amt, o) => {
   const n = amt * (PVP[o.src] || 7) * (o.weak ? HEAD : 1);
   if (!(n > 0)) return false;
   if (!pend) pend = { d: 0, kx: 0, kz: 0, s: 0, w: false, src: o.src };
+  D.shotHit = true;
   pend.d += n; pend.w = pend.w || !!o.weak;
   if (!STREAM[o.src]) pend.src = o.src;
   if (o.knock) { pend.kx += o.knock.x; pend.kz += o.knock.z; }
@@ -265,7 +298,7 @@ function msg(t, d) {
   if (t === 'hello') {
     if (d.v !== VERSION) { net.drop(); stopBeat(); lobby('You two have different versions of the game. Both reload with Ctrl+Shift+R (Cmd+Shift+R on a Mac), then try again.', { retry: role === 'host', join: role === 'guest' }); return; }
     linked = true; takeLook(d);
-    if (role === 'host') { lobby('Your friend is here!', { start: true }); document.title = '● Friend joined · Shardbound'; sfx.superReady(); }
+    if (role === 'host') { lobby(hereText(), { start: true }); document.title = '● Friend joined · Shardbound'; sfx.superReady(); }
     else lobby('Connected. Waiting for your friend to start…');
     return;
   }
@@ -273,22 +306,23 @@ function msg(t, d) {
   if (t === 'start') {
     if (role !== 'guest') return;
     takeLook(d);
-    begin({ arena: Math.round(num(d.arena, 0, ARENAS.length - 1)), match: num(d.match, 0, 1e6) });
+    begin({ arena: Math.round(num(d.arena, 0, ALL_ARENAS.length - 1)), match: num(d.match, 0, 1e6) });
     net.send('look', look());
     return;
   }
-  if (t === 'look') { takeLook(d); return; }
+  if (t === 'look') { takeLook(d); if (!D.on && role === 'host') $('dstat').textContent = hereText(); return; }
   if (!D.on || !foe) return;
   const h = EVENTS[t];
   if (Object.prototype.hasOwnProperty.call(EVENTS, t)) h(d);
 }
-function takeLook(d) { look2 = { attune: elem(d.attune), skin: String(d.skin) }; applyFoeLook(); }
+function takeLook(d) { look2 = { attune: elem(d.attune), skin: String(d.skin), name: cleanName(d.name) }; showNames(); applyFoeLook(); }
 
 const EVENTS = {
   hit(d) {
     if (d.l !== D.life || G.state !== 'play') return;
     D.hit = { src: String(d.src), w: d.w === true }; // died() reads this if the hit is the last one
-    const hurt = hurtPlayer(num(d.d, 0, 200), foe.pos);
+    const before = P.hp, hurt = hurtPlayer(num(d.d, 0, 200), foe.pos);
+    D.st.taken += before - P.hp;
     D.hit = null;
     if (!hurt || P.hp <= 0) return;
     P.vel.x += num(d.kx, -9, 9); P.vel.z += num(d.kz, -9, 9);
@@ -298,13 +332,23 @@ const EVENTS = {
     if (d.m !== D.match || G.state === 'duelover') return;
     foe.dead = true; foe.deadLife = num(d.l, 0, 1e6); foe.burn = 0; foe.sup = null; pend = null;
     sparks(foe.c, 24, [0xff5a6a, 0xffe2a0, 0xffffff], 6, 0.8); sfx.boom(near(foe.pos) * 0.6); sfx.crit();
-    if (G.state === 'play') { P.hp = Math.min(G.mods.maxHp, P.hp + 50); addAmmo(40); G.addSuper(0.1); UI.banner('Rival down', '+50 health'); }
+    if (G.state === 'play') { P.hp = Math.min(G.mods.maxHp, P.hp + 50); addAmmo(40); G.addSuper(0.1); UI.banner(foeName() + ' down', '+50 health'); }
+    if (d.self !== true) {
+      const s = D.st, k = known(d.src);
+      if (k) s.kills[k] = (s.kills[k] || 0) + 1;
+      s.best = Math.max(s.best, ++s.streak); if (d.w === true) s.eyes++;
+    }
     UI.killFeed(true, known(d.src), nameOf(d.src), d.w === true, d.self === true);
     if (role === 'host') { D.me++; tellScore(); }
   },
   score(d) {
     if (role !== 'guest' || d.m !== D.match) return;
     D.me = num(d.g, 0, 99); D.foe = num(d.h, 0, 99); showScore(); checkEnd();
+  },
+  stats(d) {
+    if (d.m !== D.match) return;
+    D.foeSt = { acc: Math.round(num(d.acc, 0, 100)), fav: known(d.fav), best: Math.round(num(d.best, 0, 99)), eyes: Math.round(num(d.eyes, 0, 99)), taken: Math.round(num(d.taken, 0, 99999)) };
+    if (G.state === 'duelover') showStats();
   },
   rematch() {
     foeReady = true;
@@ -340,7 +384,7 @@ const EVENTS = {
     const c = ELEMENTS[s.element].color, at = V3(p); at.y += 0.3;
     foe.sup = { id: s.id, cast: CAST_T, t: s.dur + CAST_T };
     sparks(at, 40, [c, 0xffffff], 9, 0.9, 3); shockwave(at, 7, c); sfxAt('superCast', near(foe.pos));
-    UI.banner('Rival: ' + s.name);
+    UI.banner(foeName() + ': ' + s.name);
     if (s.id === 'dome') { clearDome(); D.dome = { ...domeModel(p), t: s.dur + CAST_T }; }
   },
   superEnd() { foe.sup = null; clearDome(); },
@@ -438,7 +482,7 @@ export function updateDuel(dt) {
   poseWayfarer(foe.view, dt, foe, foe.dead ? 'run' : foe.sup ? (foe.sup.cast > 0 ? 'cast' : foe.sup.id === 'dome' ? 'run' : foe.sup.id) : 'run');
   drawSuper(dt);
   const away = performance.now() - foe.lastAt > 2500;
-  foe.T.name = away ? 'Rival (away)' : 'Rival';
+  foe.T.name = away ? foeName() + ' (away)' : foeName();
   const eye = eyePos();
   foe.los = !foe.dead && losClear(eye, foe.c) && !G.visionBlocked(eye, foe.c);
   if (foe.burn > 0 && !foe.dead) {
@@ -468,6 +512,7 @@ export function initDuel(hooks) {
   $('dstart').addEventListener('click', hostStart);
   $('drematch').addEventListener('click', rematch);
   for (const id of ['dcancel', 'dleave', 'dquit']) $(id).addEventListener('click', leave);
+  $('dname').addEventListener('input', () => { profile.name = cleanName($('dname').value); save(); if (linked) net.send('look', look()); });
   $('dresume').addEventListener('click', () => main.enter());
   $('dcopy').addEventListener('click', async () => {
     const i = $('dlink'); i.select();

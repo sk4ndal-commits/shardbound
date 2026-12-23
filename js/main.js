@@ -525,7 +525,7 @@ function boot() {
   UI.showCard('start');
   $('loading').hidden = true;
   initDuel({
-    arena: () => selArena, toMenu,
+    toMenu,
     rebuild: i => { build(i); clearFx(); },
     release: () => { firing = false; },
     enter: () => { G.duelMenu = false; firing = false; UI.hideMenu(touchOn); lock(); },
