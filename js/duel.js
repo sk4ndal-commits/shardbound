@@ -23,7 +23,8 @@ const PVP = { rivet: 12, pistol: 14, shotgun: 11, sniper: 14, rail: 9.5, melee: 
 const HEAD = 0.75; // eye shots do double damage against the Choir, 1.5x here
 const STREAM = { lance: 1, dome: 1, burn: 1 }; // damage that ticks: sent less often
 const NAMES = { rivet: 'Rivet gun', pistol: 'Pistol', shotgun: 'Shotgun', sniper: 'Sniper', rail: 'Rail', melee: 'Melee', nade: 'Grenade', maul: 'Storm maul', lance: 'Sun lance', dome: 'Null dome', burn: 'Burning', cast: 'Super', barrel: 'Crystal' };
-const nameOf = src => (Object.prototype.hasOwnProperty.call(NAMES, src) ? NAMES[src] : '');
+const known = src => (typeof src === 'string' && Object.hasOwn(NAMES, src) ? src : '');
+const nameOf = src => NAMES[known(src)] || '';
 
 let main = null; // functions from main.js
 let role = null, code = '', linked = false, beat = 0, missed = 0, ready = false, foeReady = false, endTimer = 0;
@@ -159,7 +160,7 @@ export function died() {
   // no hit from the rival: only a crystal you set off yourself can do that
   const k = D.hit ? { src: D.hit.src, w: D.hit.w, self: false } : { src: 'barrel', w: false, self: true };
   net.send('died', { l: D.life, m: D.match, ...k });
-  UI.killFeed(false, nameOf(k.src), k.w, k.self);
+  UI.killFeed(false, known(k.src), nameOf(k.src), k.w, k.self);
   UI.banner('You fell', (nameOf(k.src) ? nameOf(k.src) + ' · ' : '') + 'back in ' + RESPAWN + ' seconds');
   if (role === 'host') { D.foe++; tellScore(); }
 }
@@ -297,7 +298,7 @@ const EVENTS = {
     foe.dead = true; foe.deadLife = num(d.l, 0, 1e6); foe.burn = 0; foe.sup = null; pend = null;
     sparks(foe.c, 24, [0xff5a6a, 0xffe2a0, 0xffffff], 6, 0.8); sfx.boom(near(foe.pos) * 0.6); sfx.crit();
     if (G.state === 'play') { P.hp = Math.min(G.mods.maxHp, P.hp + 50); addAmmo(40); G.addSuper(0.1); UI.banner('Rival down', '+50 health'); }
-    UI.killFeed(true, nameOf(d.src), d.w === true, d.self === true);
+    UI.killFeed(true, known(d.src), nameOf(d.src), d.w === true, d.self === true);
     if (role === 'host') { D.me++; tellScore(); }
   },
   score(d) {

@@ -7,6 +7,7 @@ import { liveCount, drones } from './enemies.js';
 import { profile, owns } from './save.js';
 import { ARENAS } from './level.js';
 import { SUPERS, SU, superDef, MELEE_CD } from './super.js';
+import { icon } from './icons.js';
 import { RARITY, PERKS, BASE_NAMES, equipped } from './loot.js';
 
 let bannerTimer = 0;
@@ -40,14 +41,14 @@ const css = (id, prop, v) => {
   cache[k] = v;
   if (prop.startsWith('--')) $(id).style.setProperty(prop, v); else $(id).style[prop] = v;
 };
-let slotKey = -1;
+let slotKey = -1, superKey = '';
 
 export function updateHud(dt) {
   if (!$('abil').children.length) {
-    const ab = i => `<div class="ab" id="ab${i}" title="${ABILITIES[i].full}"><i></i><b>${ABILITIES[i].key}</b><span>${ABILITIES[i].name}</span></div>`;
+    const ab = i => `<div class="ab" id="ab${i}" title="${ABILITIES[i].full}"><i></i><b>${ABILITIES[i].key}</b>${icon(ABILITIES[i].id, ABILITIES[i].full)}</div>`;
     $('abil').innerHTML = ab(0) + ab(1)
-      + '<div id="melee" title="Melee"><i id="meleefill"></i><b>X</b><span>Melee</span></div>'
-      + '<div id="super" title="Super"><i id="superfill"></i><b>V</b><span id="supername"></span></div>'
+      + '<div id="melee" title="Melee"><i id="meleefill"></i><b>X</b>' + icon('melee', 'Melee') + '</div>'
+      + '<div id="super" title="Super"><i id="superfill"></i><b>V</b><span id="superic"></span><span id="supert"></span></div>'
       + ab(2) + ab(3);
   }
   G.hitT = Math.max(0, G.hitT - dt * 5);
@@ -88,7 +89,8 @@ export function updateHud(dt) {
   css('super', '--e', ELEMENTS[sd.element].css);
   $('super').classList.toggle('ready', ready);
   $('super').classList.toggle('active', !!SU.active);
-  text('supername', SU.active ? sd.name + ' ' + Math.ceil(Math.min(SU.t, SU.active.dur)) + 's' : ready ? sd.name + ' ready' : sd.name);
+  if (superKey !== sd.id) { superKey = sd.id; $('superic').innerHTML = icon(sd.id, sd.name); $('super').title = sd.name; }
+  text('supert', SU.active ? Math.ceil(Math.min(SU.t, SU.active.dur)) + 's' : '');
   css('meleefill', 'height', (SU.meleeCd / (MELEE_CD * G.mods.meleeCd) * 100).toFixed(0) + '%');
   $('melee').classList.toggle('ready', SU.meleeCd <= 0);
   css('melee', '--e', ELEMENTS[sd.element].css);
@@ -203,14 +205,13 @@ export function lootToast(it) {
   toastT = setTimeout(() => { box.textContent = ''; }, 4200);
 }
 // ---------- duel kill feed ----------
-export function killFeed(mine, weapon, eye, self) {
+// `src` is a key of NAMES in duel.js ('' if unknown), `name` its readable name.
+export function killFeed(mine, src, name, eye, self) {
   const box = $('feed'), row = document.createElement('div');
-  const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; e.className = cls; row.append(e); };
-  const you = ['b', 'You', 'you'], rival = ['b', 'Rival', 'rival'];
-  const how = (weapon || 'Defeated') + (eye ? ' · eye shot' : '');
+  const you = '<b class="you">You</b>', rival = '<b class="rival">Rival</b>';
+  const how = icon(src || 'skull', name || 'Defeated') + (eye ? icon('eye', 'Eye shot') : '');
   row.className = mine ? 'win' : 'loss';
-  if (self) { add(...(mine ? rival : you)); add('span', 'Own ' + how.toLowerCase(), ''); }
-  else { add(...(mine ? you : rival)); add('span', how, ''); add(...(mine ? rival : you)); }
+  row.innerHTML = (self ? '' : mine ? you : rival) + how + (mine ? rival : you); // no killer: their own crystal
   box.append(row);
   while (box.children.length > 4) box.firstChild.remove();
   setTimeout(() => row.remove(), 7000);
