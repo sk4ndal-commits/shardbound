@@ -8,6 +8,7 @@ import { profile, owns } from './save.js';
 import { ARENAS } from './level.js';
 import { SUPERS, SU, superDef, MELEE_CD } from './super.js';
 import { icon } from './icons.js';
+import { TILE, drawMap } from './minimap.js';
 import { RARITY, PERKS, BASE_NAMES, equipped } from './loot.js';
 
 let bannerTimer = 0;
@@ -64,6 +65,7 @@ export function updateHud(dt) {
       + '<div id="super" title="Super"><i id="superfill"></i><b>V</b><span id="superic"></span><span id="supert"></span></div>'
       + ab(2) + ab(3);
   }
+  drawMap();
   G.hitT = Math.max(0, G.hitT - dt * 5);
   G.hurtT = Math.max(0, G.hurtT - dt * 1.8);
   G.hurtDirT = Math.max(0, G.hurtDirT - dt * 1.2);
@@ -226,8 +228,7 @@ let names = ['You', 'Rival']; // the second one comes from the other player: tex
 export function setNames(me, foe) { names = [me, foe]; $('dmename').textContent = me; $('dfoename').textContent = foe; }
 // a small plan of an arena
 function plan(map) {
-  const c = { '#': '#5d567e', C: '#cfc6b4', p: '#8d8698', '=': '#b8904a', '<': '#7d6638', '>': '#7d6638', '^': '#7d6638', v: '#7d6638', b: '#ff8a3a', j: '#6fd3ff', A: '#9bffd8', B: '#ff4a6a' };
-  const r = map.flatMap((row, y) => [...row].map((ch, x) => (c[ch] ? `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${c[ch]}"/>` : ''))).join('');
+  const r = map.flatMap((row, y) => [...row].map((ch, x) => (TILE[ch] ? `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${TILE[ch]}"/>` : ''))).join('');
   return `<svg viewBox="0 0 ${map[0].length} ${map.length}" aria-hidden="true">${r}</svg>`;
 }
 export function renderDuelArenas(list, sel, onPick) {

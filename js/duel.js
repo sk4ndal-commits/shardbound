@@ -17,11 +17,12 @@ import * as UI from './ui.js';
 import * as net from './net.js';
 import { RULES, PRESETS, cleanRules, describe, samePreset, gunFor } from './rules.js';
 
-const VERSION = 7, RESPAWN = 3, DELAY = 100;
+const VERSION = 8, RESPAWN = 3, DELAY = 100;
 // Raise VERSION whenever the messages between the two games or the rules of a fight change, so an old cached copy can't join a new one.
 // Health points per unit of weapon damage. A player has 100.
 const PVP = { rivet: 12, pistol: 14, shotgun: 11, sniper: 14, rail: 9.5, melee: 10, nade: 7, maul: 10, lance: 6, dome: 10, burn: 5, cast: 5, barrel: 5 };
 const REGEN = { wait: 5, rate: 12 }; // seconds without being hit, then health per second
+const PING = 2; // seconds a shot keeps you on your rival's map, if the rules say so
 const HEAD = 0.75; // eye shots do double damage against the Choir, 1.5x here
 const STREAM = { lance: 1, dome: 1, burn: 1 }; // damage that ticks: sent less often
 const NAMES = { rivet: 'Rivet gun', pistol: 'Pistol', shotgun: 'Shotgun', sniper: 'Sniper', rail: 'Rail', melee: 'Melee', nade: 'Grenade', maul: 'Storm maul', lance: 'Sun lance', dome: 'Null dome', burn: 'Burning', cast: 'Super', barrel: 'Crystal' };
@@ -323,7 +324,7 @@ function makeFoe() {
     remote: true, dead: false, demo: false, type: 'rival', T: { name: 'Rival', tier: 'elite', walker: false }, hp: 100, maxHp: 100, r: 0.45,
     c: new THREE.Vector3(0, -50, 0), barY: 0, los: false, shown: 0, burn: 0, burnDps: 0, burnAcc: 0, emerge: 0, shield: null, spin: [], knock: new THREE.Vector3(), g, view, head, body,
     pos: new THREE.Vector3(0, -50, 0), vel: new THREE.Vector3(), yaw: 0, pitch: 0, onGround: true, crouch: 0, slideT: 0, sprint: false, fall: 0,
-    snaps: [], off: null, seen: false, life: 0, deadLife: 0, inv: false, beaming: false, beam, maul, orb, sup: null, mauls: [], tick: 0, lastAt: performance.now(),
+    snaps: [], off: null, seen: false, life: 0, deadLife: 0, inv: false, beaming: false, beam, maul, orb, sup: null, mauls: [], tick: 0, ping: 0, lastAt: performance.now(),
   };
   body.userData.drone = head.userData.drone = foe;
   drones.push(foe);
@@ -452,6 +453,7 @@ const EVENTS = {
     else if (!ready) $('dagain').textContent = 'Your friend wants a rematch.';
   },
   shot(d) {
+    foe.ping = PING;
     const w = WEAPONS[Math.round(num(d.w, 0, 4))], from = foe.view.gun.getWorldPosition(new THREE.Vector3()), k = num(d.k, 0, 1, 1);
     const c = num(d.c, 0, 0xffffff, 0xffe0a0), wide = w.charge ? 0.06 + 0.1 * k : w.id === 'sniper' ? 0.05 : 0.03;
     for (const e of (Array.isArray(d.e) ? d.e : []).slice(0, 12)) { const p = vec(e); if (p) { tracer(from, V3(p), c, wide, 0.1); sparks(V3(p), 3, [c, 0xffe0a0], 3, 0.3); } }
@@ -485,6 +487,7 @@ const EVENTS = {
   },
   superEnd() { foe.sup = null; clearDome(); },
   maul(d) {
+    foe.ping = PING;
     const p = vec(d.p), v = vec(d.v, 60); if (!p || !v || foe.mauls.length > 8) return;
     const m = maulModel(0.9); m.position.set(...p); m.lookAt(V3(p).add(V3(v))); scene.add(m);
     foe.mauls.push({ m, v: V3(v), t: 0 }); throwSwing(foe.view); sfxAt('maul', near(foe.pos));
@@ -574,6 +577,7 @@ const inDome = () => { const d = D.dome; return !!d && (P.pos.x - d.x) ** 2 + (P
 export function updateDuel(dt) {
   if (!D.on || !foe) return;
   placeFoe(dt);
+  foe.ping -= dt;
   foe.view.root.visible = foe.seen;
   poseWayfarer(foe.view, dt, foe, foe.dead ? 'run' : foe.sup ? (foe.sup.cast > 0 ? 'cast' : foe.sup.id === 'dome' ? 'run' : foe.sup.id) : 'run');
   drawSuper(dt);

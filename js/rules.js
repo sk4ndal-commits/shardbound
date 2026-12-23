@@ -6,8 +6,9 @@ export const RULES = [
   { id: 'powers', name: 'Supers and abilities', opts: [['on', 'On'], ['fast', 'Fast supers'], ['off', 'Off']], say: v => ({ on: '', fast: 'Fast supers', off: 'No supers or abilities' }[v]) },
   { id: 'regen', name: 'Health regeneration', opts: [[true, 'On'], [false, 'Off']], say: v => (v ? '' : 'No regeneration') },
   { id: 'lowGrav', name: 'Gravity', opts: [[false, 'Normal'], [true, 'Low']], say: v => (v ? 'Low gravity' : '') },
+  { id: 'radar', name: 'Rival on the map', opts: [['on', 'Always'], ['shots', 'When shooting'], ['off', 'Never']], say: v => ({ on: '', shots: 'Rival on the map only when shooting', off: 'Rival not on the map' }[v]) },
 ];
-const CLASSIC = { win: 10, time: 0, guns: 'all', powers: 'on', regen: true, lowGrav: false };
+const CLASSIC = { win: 10, time: 0, guns: 'all', powers: 'on', regen: true, lowGrav: false, radar: 'on' };
 export const PRESETS = [
   { name: 'Classic', desc: 'Everything on.', rules: CLASSIC },
   { name: 'Pure aim', desc: 'Only guns and melee.', rules: { ...CLASSIC, powers: 'off', regen: false } },
