@@ -16,7 +16,8 @@ import { initAudio, sfx, sfxAt, music } from './audio.js';
 import * as UI from './ui.js';
 import * as net from './net.js';
 
-const VERSION = 1, WIN = 10, RESPAWN = 3, DELAY = 100;
+const VERSION = 2, WIN = 10, RESPAWN = 3, DELAY = 100;
+// Raise VERSION whenever the messages between the two games change, so an old cached copy can't join a new one.
 // Health points per unit of weapon damage. A player has 100.
 const PVP = { rivet: 12, pistol: 14, shotgun: 11, sniper: 14, rail: 9.5, melee: 10, nade: 7, maul: 10, lance: 6, dome: 10, burn: 5, cast: 5, barrel: 5 };
 const HEAD = 0.75; // eye shots do double damage against the Choir, 1.5x here
@@ -260,7 +261,7 @@ function msg(t, d) {
   if (t === 'full') { net.close(); stopBeat(); lobby('Someone else is already in this duel.', { join: true }); return; }
   if (t === 'bye') { net.drop(); lost(); return; }
   if (t === 'hello') {
-    if (d.v !== VERSION) { net.drop(); stopBeat(); lobby('You two have different versions of the game. Both reload the page, then try again.', { retry: role === 'host', join: role === 'guest' }); return; }
+    if (d.v !== VERSION) { net.drop(); stopBeat(); lobby('You two have different versions of the game. Both reload with Ctrl+Shift+R (Cmd+Shift+R on a Mac), then try again.', { retry: role === 'host', join: role === 'guest' }); return; }
     linked = true; takeLook(d);
     if (role === 'host') { lobby('Your friend is here!', { start: true }); document.title = '● Friend joined · Shardbound'; sfx.superReady(); }
     else lobby('Connected. Waiting for your friend to start…');
