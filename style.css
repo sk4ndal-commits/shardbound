@@ -27,6 +27,7 @@ h1,h2,#banner,#bossname{font-family:"Cinzel","Chakra Petch",serif;letter-spacing
 #bar{width:min(220px,38vw);height:9px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:8px}
 #bar i{display:block;height:100%;width:100%;background:var(--text);transition:width .15s}
 #bar.low i{background:var(--hot)}
+#bar.healing i{background:#6ad8a8}
 #dash{width:min(220px,38vw);height:4px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:5px}
 #dash i{display:block;height:100%;width:100%;background:var(--sky)}
 #slots{display:flex;gap:5px;justify-content:flex-end;margin-bottom:6px;flex-wrap:wrap}

@@ -64,6 +64,7 @@ export function updateHud(dt) {
   text('maxhp', String(max));
   css('hpbar', 'width', (P.hp / max * 100).toFixed(1) + '%');
   $('bar').classList.toggle('low', low);
+  $('bar').classList.toggle('healing', !!(G.duel && G.duel.healing));
   css('dashbar', 'width', ((1 - P.dashCd / dashMax()) * 100).toFixed(0) + '%');
 
   const w = WEAPONS[W.cur];

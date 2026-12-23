@@ -16,7 +16,7 @@ export const P = {
 
 export function resetPlayer() {
   P.pos.set(L.start.x, 0, L.start.z); P.vel.set(0, 0, 0); P.vy = 0;
-  P.yaw = 0; P.pitch = 0; P.hp = G.mods.maxHp; P.onGround = true;
+  P.yaw = 0; P.pitch = 0; P.hp = G.mods.maxHp; P.sinceHurt = 0; P.onGround = true;
   P.dashCd = P.dashT = P.iframes = P.slideT = P.slideCd = P.padCd = P.crouch = 0;
   P.air2 = P.gliding = P.sprint = P.crouching = P.cHeld = false; P.sprintT = 0; P.mantle = null;
 }
@@ -177,7 +177,7 @@ export function updatePlayer(dt) {
 export function hurtPlayer(n, from) {
   if (G.state !== 'play' || P.iframes > 0 || P.hp <= 0) return false;
   n *= G.playerDmgMul();
-  P.hp = Math.max(0, P.hp - n);
+  P.hp = Math.max(0, P.hp - n); P.sinceHurt = 0;
   G.hurtT = 1; G.shake = Math.max(G.shake, 0.25 + n / 80); sfx.hurt();
   if (from) {
     const dx = from.x - P.pos.x, dz = from.z - P.pos.z, sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);

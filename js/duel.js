@@ -16,10 +16,11 @@ import { initAudio, sfx, sfxAt, music } from './audio.js';
 import * as UI from './ui.js';
 import * as net from './net.js';
 
-const VERSION = 2, WIN = 10, RESPAWN = 3, DELAY = 100;
+const VERSION = 3, WIN = 10, RESPAWN = 3, DELAY = 100;
 // Raise VERSION whenever the messages between the two games change, so an old cached copy can't join a new one.
 // Health points per unit of weapon damage. A player has 100.
 const PVP = { rivet: 12, pistol: 14, shotgun: 11, sniper: 14, rail: 9.5, melee: 10, nade: 7, maul: 10, lance: 6, dome: 10, burn: 5, cast: 5, barrel: 5 };
+const REGEN = { wait: 5, rate: 12 }; // seconds without being hit, then health per second
 const HEAD = 0.75; // eye shots do double damage against the Choir, 1.5x here
 const STREAM = { lance: 1, dome: 1, burn: 1 }; // damage that ticks: sent less often
 const NAMES = { rivet: 'Rivet gun', pistol: 'Pistol', shotgun: 'Shotgun', sniper: 'Sniper', rail: 'Rail', melee: 'Melee', nade: 'Grenade', maul: 'Storm maul', lance: 'Sun lance', dome: 'Null dome', burn: 'Burning', cast: 'Super', barrel: 'Crystal' };
@@ -446,6 +447,9 @@ export function updateDuel(dt) {
   }
   D.slowT = Math.max(0, D.slowT - dt);
   G.slowMul = D.slowT > 0 ? 0.5 : inDome() ? 0.6 : 1;
+  P.sinceHurt += dt;
+  D.healing = G.state === 'play' && P.hp > 0 && P.hp < G.mods.maxHp && P.sinceHurt >= REGEN.wait;
+  if (D.healing) P.hp = Math.min(G.mods.maxHp, P.hp + REGEN.rate * dt);
   if (G.state === 'dead') { D.respawn -= dt; if (D.respawn <= 0) spawn(respawnSpot()); }
 }
 // Runs last: sends what happened this frame.
