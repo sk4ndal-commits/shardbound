@@ -17,6 +17,7 @@
 <div id="hud">
   <div id="top">
     <span class="plate" id="dscore"><span id="dmename">You</span> <b id="dme">0</b> : <b id="dfoe">0</b> <span id="dfoename">Rival</span></span>
+    <span class="plate" id="dtime" hidden></span>
     <span class="plate">Wave <b id="wave">1</b></span>
     <span class="plate"><b id="left">0</b> left</span>
     <span class="plate">Score <b id="score">0</b> <em id="combo"></em></span>
@@ -150,17 +151,25 @@
     </div>
     <p class="note" id="dlocal" hidden>This link only works on this computer. To play with a friend, put the game online first.</p>
     <label class="field" for="dname">Your name <input id="dname" type="text" maxlength="16" placeholder="Shown to your friend" autocomplete="off" spellcheck="false"></label>
-    <div id="dpickslot"><div id="dpickbox"><div class="sub">Arena</div><div id="dpick" class="pick"></div></div></div>
-    <p class="note" id="darena"></p>
-    <p class="note">Your health comes back after 5 seconds without being hit, and light aim assist is on for both players. Everyone fights with standard weapons: cores keep their element, but rarity and perks don't count. Your super comes from the Loadout tab. You connect directly, so your friend's browser can see your IP address.</p>
+    <div id="dpickslot"><div id="dsetup">
+      <div id="dsuperbox"><div class="sub">Your super</div><div id="dsupers" class="pick"></div></div>
+      <p class="note" id="darena"></p>
+      <div id="dpickbox">
+        <div class="sub">Rules</div>
+        <div id="dpresets" class="pick"></div>
+        <details><summary>Change the rules</summary><div id="drules"></div></details>
+        <div class="sub">Arena</div><div id="dpick" class="pick"></div>
+      </div>
+    </div></div>
+    <p class="note">Light aim assist is on for both players. With regeneration on, your health comes back after 5 seconds without being hit. Everyone fights with standard weapons: cores keep their element, but rarity and perks don't count. You connect directly, so your friend's browser can see your IP address.</p>
     <div class="row"><button id="dstart" hidden>Start duel</button><button id="djoin" hidden>Join duel</button><button id="dretry" hidden>Try again</button><button id="dcancel" class="alt">Back to menu</button></div>
   </div>
 
   <div class="card" id="dmenu" hidden>
     <h2>Duel</h2>
-    <p>The match goes on while this menu is open.</p>
+    <p id="dmtext" role="status">The match goes on while this menu is open.</p>
     <div id="optsSlot2"></div>
-    <div class="row"><button id="dresume">Keep fighting</button><button id="dleave" class="alt">Leave duel</button></div>
+    <div class="row"><button id="dresume">Keep fighting</button><button id="dpause" class="alt">Pause for both</button><button id="dleave" class="alt">Leave duel</button></div>
   </div>
 
   <div class="card" id="dover" hidden>

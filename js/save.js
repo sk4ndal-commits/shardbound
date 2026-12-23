@@ -3,7 +3,7 @@ const KEY = 'scrapyard-profile';
 const defaults = {
   best: 0, scrap: 0, runs: 0, skin: 'rust', arena: 'yard', super: 'maul', attune: 'spark',
   owned: ['rivet', 'yard', 'rust'],
-  name: '', duelArena: 'crucible',
+  name: '', duelArena: 'crucible', duelRules: null,
   vault: [], equip: [null, null, null, null, null],
   settings: { sens: 1, fov: 78, vol: 70, music: 50, glow: !matchMedia('(pointer: coarse)').matches },
   daily: { day: '', best: 0 },

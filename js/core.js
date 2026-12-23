@@ -76,7 +76,7 @@ export const G = {
   boltBlockers: [], boltBlocked: (p, d) => G.boltBlockers.some(f => f(p, d)),
   speedMulAt: () => 1, playerDmgMul: () => 1, moveMul: 1,
   // set by duel.js while a 1v1 match is running; send() goes to the other player
-  duel: null, duelMenu: false, slowMul: 1, shotEnds: null, send: () => {}, hitRemote: () => false, foeWalls: () => [],
+  duel: null, duelMenu: false, halt: false, grav: 1, slowMul: 1, shotEnds: null, send: () => {}, hitRemote: () => false, foeWalls: () => [],
   onDamage: () => {}, onKill: () => {}, addSuper: () => {}, dropLoot: () => {}, onLoot: () => {}, runLoot: [],
 };
 export const grand = (a, b) => a + G.rng() * (b - a);

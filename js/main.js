@@ -19,7 +19,7 @@ import { updateAvatar, setLook } from './avatar.js';
 import { heightAt, groundUnder } from './level.js';
 import { ELEMENTS } from './core.js';
 import { updateAssist, resetAssist, looked } from './assist.js';
-import { initDuel, updateDuel, sendDuel, died as duelDied } from './duel.js';
+import { initDuel, updateDuel, sendDuel, tickDuel, died as duelDied } from './duel.js';
 
 // ---------- upgrades and daily modifiers ----------
 const UPGRADES = [
@@ -198,7 +198,7 @@ function chooseUpgrade(i) {
 }
 
 // In a duel the match keeps running behind the menu.
-const live = () => G.state === 'play' && !G.duelMenu;
+const live = () => G.state === 'play' && !G.duelMenu && !G.halt;
 function pause() {
   if (G.duel) {
     if (G.duelMenu || (G.state !== 'play' && G.state !== 'dead')) return;
@@ -477,7 +477,8 @@ function frame(now) {
   if (G.duel) G.hitStop = 0; // a shared match can't slow down for one player
   if (G.hitStop > 0) { G.hitStop -= raw; dt = raw * 0.05; }
   const playing = G.state === 'play', dueling = !!G.duel;
-  if (G.state !== 'paused' && G.state !== 'upgrade') {
+  if (dueling) tickDuel();
+  if (G.state !== 'paused' && G.state !== 'upgrade' && !G.halt) {
     G.time += dt;
     if (playing) {
       if (G.touch.lx || G.touch.ly) {
@@ -508,7 +509,7 @@ function frame(now) {
     if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) G.combo = 1; }
     G.shake = Math.max(0, G.shake - dt * 1.5);
   }
-  updateGun(dt, playing || G.state === 'paused' || G.state === 'upgrade');
+  if (!G.halt) updateGun(dt, playing || G.state === 'paused' || G.state === 'upgrade');
   if (playing || G.state === 'dead') UI.updateHud(raw);
   setIntensity(playing ? (G.boss ? 1 : Math.min(1, 0.15 + liveCount() / 8)) : 0.1);
   musicTick();
@@ -529,7 +530,7 @@ function boot() {
   UI.showCard('start');
   $('loading').hidden = true;
   initDuel({
-    toMenu,
+    toMenu, pickSuper,
     rebuild: i => { build(i); clearFx(); },
     release: () => { firing = false; },
     enter: () => { G.duelMenu = false; firing = false; UI.hideMenu(touchOn); lock(); },

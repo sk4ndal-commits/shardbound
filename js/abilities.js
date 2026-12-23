@@ -60,7 +60,7 @@ export function clearAbilities() {
 export function resetAbilities() { AB.cd = [0, 0, 0, 0]; clearAbilities(); }
 
 export function useAbility(i) {
-  if (G.state !== 'play' || AB.cd[i] > 0) return false;
+  if (G.state !== 'play' || G.halt || AB.cd[i] > 0 || (G.duel && G.duel.rules.powers === 'off')) return false;
   const id = ABILITIES[i].id;
   if (id === 'rift') placeRift();
   if (id === 'wall') placeWall();

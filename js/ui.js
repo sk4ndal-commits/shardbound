@@ -41,7 +41,7 @@ const css = (id, prop, v) => {
   cache[k] = v;
   if (prop.startsWith('--')) $(id).style.setProperty(prop, v); else $(id).style[prop] = v;
 };
-let slotKey = -1, superKey = '';
+let slotKey = null, superKey = '';
 
 export function updateHud(dt) {
   if (!$('abil').children.length) {
@@ -74,9 +74,11 @@ export function updateHud(dt) {
     : W.charge > 0 ? 'Charge ' + Math.round(W.charge * 100) + '%'
     : W.mags[W.cur] === 0 && W.reserve < w.cost ? 'Out of ammo'
     : W.mags[W.cur] <= Math.ceil(w.mag * 0.25) ? 'R to reload' : '');
-  if (slotKey !== W.cur) {
-    slotKey = W.cur;
+  const lock = G.duel ? G.duel.lock : -1, key = W.cur * 10 + lock;
+  if (slotKey !== key) {
+    slotKey = key;
     $('slots').innerHTML = WEAPONS.map((x, i) => {
+      if (lock >= 0 && i !== lock) return '';
       const it = item(i), r = it ? RARITY[it.rarity] : RARITY[0], e = ELEMENTS[it ? it.element : 'spark'];
       return `<span class="${i === W.cur ? 'on' : ''}" style="--r:${r.css};--e:${e.css}" title="${x.name}"><i></i>${i + 1}<b> ${x.short}</b></span>`;
     }).join('');
@@ -219,6 +221,19 @@ export function renderDuelArenas(list, sel, onPick) {
   box.innerHTML = list.map(a => `<button data-a="${a.id}" class="${a.id === sel ? 'on' : ''}" aria-pressed="${a.id === sel}">${plan(a.map)}<b>${a.name}</b>${a.desc}</button>`).join('');
   box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => onPick(b.dataset.a)));
 }
+// one row of buttons per rule, and the presets on top
+export function renderDuelRules(table, presets, now, preset, onSet) {
+  const box = $('drules');
+  $('dpresets').innerHTML = presets.map((p, i) => `<button data-p="${i}" class="${i === preset ? 'on' : ''}" aria-pressed="${i === preset}"><b>${p.name}</b>${p.desc}</button>`).join('');
+  box.innerHTML = table.map(r => `<div class="rule" role="group" aria-label="${r.name}"><span>${r.name}</span><div>${r.opts.map(([v, label], i) => `<button data-r="${r.id}" data-i="${i}" class="${now[r.id] === v ? 'on' : ''}" aria-pressed="${now[r.id] === v}">${label}</button>`).join('')}</div></div>`).join('');
+  $('dpresets').querySelectorAll('button').forEach(b => b.addEventListener('click', () => onSet({ ...presets[+b.dataset.p].rules })));
+  box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => onSet({ ...now, [b.dataset.r]: table.find(r => r.id === b.dataset.r).opts[+b.dataset.i][0] })));
+}
+export function renderDuelSupers(onPick) {
+  $('dsupers').innerHTML = SUPERS.map(s => `<button data-s="${s.id}" class="${profile.super === s.id ? 'on' : ''}" aria-pressed="${profile.super === s.id}" style="--e:${ELEMENTS[s.element].css}">${icon(s.id)}<b>${s.name}</b></button>`).join('');
+  $('dsupers').querySelectorAll('button').forEach(b => b.addEventListener('click', () => onPick(b.dataset.s)));
+}
+export const setText = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
 // rows: [label, mine, theirs]; a value of { icon, name } draws a picture
 export function renderDuelStats(rows) {
   const box = $('dstats'); box.textContent = '';

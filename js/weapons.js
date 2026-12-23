@@ -172,6 +172,7 @@ function showModel() {
   G.moveMul = has('light') ? 1.1 : 1;
 }
 export function swapTo(i) {
+  if (G.duel && G.duel.lock >= 0 && i !== G.duel.lock) return; // the rules decide the weapon
   if (i === W.cur || i < 0 || i >= WEAPONS.length) return;
   W.cur = i; W.reloading = 0; W.charge = 0; W.swapT = 1; W.queued = false; W.cool = 0; sfx.swap(); showModel();
 }

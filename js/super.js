@@ -19,8 +19,9 @@ export const CAST_T = 0.8;
 export const MELEE_CD = 5;
 export const superDef = () => SUPERS.find(s => s.id === profile.super) || SUPERS[0];
 
+const noSupers = () => !!G.duel && G.duel.rules.powers === 'off';
 G.addSuper = x => {
-  if (SU.active || G.state !== 'play') return;
+  if (SU.active || G.state !== 'play' || noSupers()) return;
   const was = SU.charge < 1;
   SU.charge = Math.min(1, SU.charge + x * G.mods.superGain);
   if (was && SU.charge >= 1) sfx.superReady();
@@ -53,7 +54,7 @@ const mauls = [];
 // ---------- casting ----------
 export function resetSuper() { endSuper(); SU.charge = 0; SU.meleeCd = 0; mauls.forEach(m => scene.remove(m.m)); mauls.length = 0; }
 export function castSuper() {
-  if (G.state !== 'play' || SU.active || SU.charge < 1) return;
+  if (G.state !== 'play' || G.halt || SU.active || SU.charge < 1 || noSupers()) return;
   const s = superDef(), c = ELEMENTS[s.element].color;
   SU.active = s; SU.t = s.dur + CAST_T; SU.charge = 0; SU.cool = 0.25; SU.castT = CAST_T;
   G.superBlocks = s.id; P.iframes = Math.max(P.iframes, CAST_T + 0.2);
@@ -97,7 +98,7 @@ function placeDome() {
 // ---------- melee ----------
 const fwd = new THREE.Vector3();
 export function melee() {
-  if (G.state !== 'play' || SU.meleeCd > 0) return;
+  if (G.state !== 'play' || G.halt || SU.meleeCd > 0) return;
   SU.meleeCd = MELEE_CD * G.mods.meleeCd; W.meleeT = 1; sfx.melee(); G.send('melee', {});
   fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
   P.vel.x += fwd.x * 7; P.vel.z += fwd.z * 7;
@@ -128,7 +129,7 @@ export function updateSuper(dt, held) {
   // small steps in a duel, so a slow frame can't carry a maul straight through a barrier or a player
   const steps = G.duel ? Math.ceil(dt * 60) : 1;
   for (let k = 0; k < steps; k++) updateMauls(dt / steps);
-  if (!SU.active) { SU.charge = Math.min(1, SU.charge + dt / 200); return; }
+  if (!SU.active) { if (!noSupers()) SU.charge = Math.min(1, SU.charge + dt / 200 * (G.duel ? G.mods.superGain : 1)); return; }
   SU.t -= dt; SU.cool -= dt;
   const s = SU.active;
   camera.getWorldDirection(dirV);

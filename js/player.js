@@ -1,7 +1,7 @@
 // Player movement: run and sprint, crouch and slide, jump, double jump and glide, mantling onto ledges,
 // dash (with a moment of invulnerability), rune pads.
 import { G, clamp, rand } from './core.js';
-import { L } from './level.js';
+import { L, S } from './level.js';
 import { sfx } from './audio.js';
 import { sparks } from './fx.js';
 
@@ -51,7 +51,7 @@ function ledgeAhead(dx, dz) {
     if (rise < 0.3 || rise > 1.9) continue;
     // room to stand: nothing taller where you would land
     const tx = P.pos.x + dx * (reach + 0.35), tz = P.pos.z + dz * (reach + 0.35);
-    let clear = true;
+    let clear = !G.duel || (tx > L.ox + S && tx < L.ox + (L.W - 1) * S && tz > L.oz + S && tz < L.oz + (L.D - 1) * S);
     for (const b of L.boxes) if (b.h > top + 0.45 && tx + PR > b.x0 && tx - PR < b.x1 && tz + PR > b.z0 && tz - PR < b.z1) { clear = false; break; }
     if (clear) return mv.set(tx, top, tz);
   }
@@ -136,12 +136,16 @@ export function updatePlayer(dt) {
     P.air2 = true; P.vy = 8.5; sfx.doubleJump();
     sparks({ x: P.pos.x, y: P.pos.y, z: P.pos.z }, 12, [0xffe2a0, 0xffffff], 4, 0.4, 2);
   }
-  P.vy -= 24 * dt;
+  P.vy -= 24 * G.grav * dt;
   // holding jump while falling after the double jump glides
   P.gliding = !P.onGround && P.air2 && jd && P.vy < 0;
-  if (P.gliding) P.vy = Math.max(P.vy, -1.8);
+  if (P.gliding) P.vy = Math.max(P.vy, -1.8 * G.grav);
   if (P.dashT > 0 && P.vy < 0) P.vy *= 0.5;
   P.pos.y += P.vy * dt;
+  if (G.duel) { // nobody leaves a duel over the walls
+    P.pos.x = clamp(P.pos.x, L.ox + S + PR, L.ox + (L.W - 1) * S - PR);
+    P.pos.z = clamp(P.pos.z, L.oz + S + PR, L.oz + (L.D - 1) * S - PR);
+  }
   const ground = resolve(P.pos);
   if (P.pos.y <= ground) { P.pos.y = ground; P.vy = 0; P.onGround = true; P.air2 = false; } else P.onGround = false;
 
@@ -162,7 +166,7 @@ export function updatePlayer(dt) {
   if (P.onGround && P.padCd <= 0 && P.pos.y < 0.3) {
     for (const pad of L.pads) {
       if (Math.hypot(pad.x - P.pos.x, pad.z - P.pos.z) < 1.25) {
-        P.vy = 15.5; P.onGround = false; P.padCd = 0.5; P.air2 = false; sfx.pad();
+        P.vy = G.grav < 1 ? 12 : 15.5; P.onGround = false; P.padCd = 0.5; P.air2 = false; sfx.pad();
         sparks({ x: pad.x, y: 0.3, z: pad.z }, 14, [L.arena.rune, 0xffffff], 6, 0.5, 3);
         break;
       }
