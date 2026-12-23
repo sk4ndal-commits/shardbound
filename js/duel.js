@@ -22,10 +22,11 @@ const PVP = { rivet: 12, pistol: 14, shotgun: 11, sniper: 14, rail: 9.5, melee: 
 const HEAD = 0.75; // eye shots do double damage against the Choir, 1.5x here
 const STREAM = { lance: 1, dome: 1, burn: 1 }; // damage that ticks: sent less often
 const NAMES = { rivet: 'Rivet gun', pistol: 'Pistol', shotgun: 'Shotgun', sniper: 'Sniper', rail: 'Rail', melee: 'Melee', nade: 'Grenade', maul: 'Storm maul', lance: 'Sun lance', dome: 'Null dome', burn: 'Burning', cast: 'Super', barrel: 'Crystal' };
+const nameOf = src => (Object.prototype.hasOwnProperty.call(NAMES, src) ? NAMES[src] : '');
 
 let main = null; // functions from main.js
 let role = null, code = '', linked = false, beat = 0, missed = 0, ready = false, foeReady = false, endTimer = 0;
-const D = { on: false, me: 0, foe: 0, match: 0, life: 0, respawn: 0, sendT: 0, slowT: 0, hitSrc: '', dome: null };
+const D = { on: false, me: 0, foe: 0, match: 0, life: 0, respawn: 0, sendT: 0, slowT: 0, hit: null, dome: null };
 let foe = null, pend = null, pendT = 0;
 
 // ---------- checking what the other game sends ----------
@@ -94,7 +95,8 @@ function hostStart() {
 function begin({ arena, match }) {
   clearTimeout(endTimer);
   removeFoe(); clearEnemies(); clearDrops(); clearOverlay(); clearDome();
-  Object.assign(D, { on: true, me: 0, foe: 0, match, life: 0, respawn: 0, sendT: 0, slowT: 0, hitSrc: '' });
+  Object.assign(D, { on: true, me: 0, foe: 0, match, life: 0, respawn: 0, sendT: 0, slowT: 0, hit: null });
+  UI.clearKills();
   ready = foeReady = false; pend = null;
   G.duel = D; G.duelMenu = false;
   G.mods = baseMods(); G.picked = {}; G.rng = Math.random; G.daily = null;
@@ -113,7 +115,7 @@ function begin({ arena, match }) {
 function cleanup() {
   clearTimeout(endTimer);
   D.on = false; G.duel = null; G.duelMenu = false; G.slowMul = 1; pend = null;
-  removeFoe(); clearDome(); clearAbilities(); resetSuper();
+  removeFoe(); clearDome(); clearAbilities(); resetSuper(); UI.clearKills();
   music(false);
   document.body.classList.remove('duel');
   if (document.pointerLockElement) document.exitPointerLock();
@@ -140,7 +142,7 @@ function respawnSpot() {
   return from[(Math.random() * from.length) | 0].s;
 }
 function spawn(s) {
-  D.life++; D.respawn = 0; D.slowT = 0; D.hitSrc = '';
+  D.life++; D.respawn = 0; D.slowT = 0; D.hit = null;
   resetPlayer(); resetWeapons();
   P.pos.set(s.x, 0, s.z);
   const t = foe.seen ? foe.pos : { x: 0, z: 0 };
@@ -153,8 +155,11 @@ export function died() {
   G.state = 'dead'; G.aim = false; main.release();
   P.vel.set(0, 0, 0); P.vy = 0; D.respawn = RESPAWN;
   endSuper();
-  net.send('died', { l: D.life, m: D.match });
-  UI.banner('You fell', (NAMES[D.hitSrc] ? NAMES[D.hitSrc] + ' · ' : '') + 'back in ' + RESPAWN + ' seconds');
+  // no hit from the rival: only a crystal you set off yourself can do that
+  const k = D.hit ? { src: D.hit.src, w: D.hit.w, self: false } : { src: 'barrel', w: false, self: true };
+  net.send('died', { l: D.life, m: D.match, ...k });
+  UI.killFeed(false, nameOf(k.src), k.w, k.self);
+  UI.banner('You fell', (nameOf(k.src) ? nameOf(k.src) + ' · ' : '') + 'back in ' + RESPAWN + ' seconds');
   if (role === 'host') { D.foe++; tellScore(); }
 }
 function tellScore() { net.send('score', { h: D.me, g: D.foe, m: D.match }); showScore(); checkEnd(); }
@@ -279,8 +284,10 @@ function takeLook(d) { look2 = { attune: elem(d.attune), skin: String(d.skin) };
 const EVENTS = {
   hit(d) {
     if (d.l !== D.life || G.state !== 'play') return;
-    D.hitSrc = String(d.src);
-    if (!hurtPlayer(num(d.d, 0, 200), foe.pos) || P.hp <= 0) return;
+    D.hit = { src: String(d.src), w: d.w === true }; // died() reads this if the hit is the last one
+    const hurt = hurtPlayer(num(d.d, 0, 200), foe.pos);
+    D.hit = null;
+    if (!hurt || P.hp <= 0) return;
     P.vel.x += num(d.kx, -9, 9); P.vel.z += num(d.kz, -9, 9);
     if (d.s) D.slowT = Math.max(D.slowT, num(d.s, 0, 3));
   },
@@ -289,6 +296,7 @@ const EVENTS = {
     foe.dead = true; foe.deadLife = num(d.l, 0, 1e6); foe.burn = 0; foe.sup = null; pend = null;
     sparks(foe.c, 24, [0xff5a6a, 0xffe2a0, 0xffffff], 6, 0.8); sfx.boom(near(foe.pos) * 0.6); sfx.crit();
     if (G.state === 'play') { P.hp = Math.min(G.mods.maxHp, P.hp + 50); addAmmo(40); G.addSuper(0.1); UI.banner('Rival down', '+50 health'); }
+    UI.killFeed(true, nameOf(d.src), d.w === true, d.self === true);
     if (role === 'host') { D.me++; tellScore(); }
   },
   score(d) {

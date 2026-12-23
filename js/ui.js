@@ -202,6 +202,20 @@ export function lootToast(it) {
   clearTimeout(toastT);
   toastT = setTimeout(() => { box.textContent = ''; }, 4200);
 }
+// ---------- duel kill feed ----------
+export function killFeed(mine, weapon, eye, self) {
+  const box = $('feed'), row = document.createElement('div');
+  const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; e.className = cls; row.append(e); };
+  const you = ['b', 'You', 'you'], rival = ['b', 'Rival', 'rival'];
+  const how = (weapon || 'Defeated') + (eye ? ' · eye shot' : '');
+  row.className = mine ? 'win' : 'loss';
+  if (self) { add(...(mine ? rival : you)); add('span', 'Own ' + how.toLowerCase(), ''); }
+  else { add(...(mine ? you : rival)); add('span', how, ''); add(...(mine ? rival : you)); }
+  box.append(row);
+  while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => row.remove(), 7000);
+}
+export function clearKills() { $('feed').textContent = ''; }
 export function renderRunLoot(list) {
   $('runloot').innerHTML = list.length ? '<h3>Cores found</h3>' + list.map(it => coreHtml(it)).join('') : '';
 }
