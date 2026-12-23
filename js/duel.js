@@ -2,7 +2,7 @@
 // decides what they hit and tells the other game, which takes the damage. The host keeps the score.
 import { G, $, scene, clamp, baseMods, ELEMENTS } from './core.js';
 import { profile, save, owns } from './save.js';
-import { ARENAS, DUELS, ALL_ARENAS, L, cellX, cellZ, canMove, losClear, removeBarrel } from './level.js';
+import { ARENAS, DUELS, ALL_ARENAS, L, cellX, cellZ, canMove, losClear, groundUnder, removeBarrel } from './level.js';
 import { P, resetPlayer, eyePos, hurtPlayer } from './player.js';
 import { drones, clearEnemies, explode } from './enemies.js';
 import { W, WEAPONS, SKINS, swapTo, resetWeapons, addAmmo } from './weapons.js';
@@ -17,7 +17,7 @@ import * as UI from './ui.js';
 import * as net from './net.js';
 import { RULES, PRESETS, cleanRules, describe, samePreset, gunFor } from './rules.js';
 
-const VERSION = 8, RESPAWN = 3, DELAY = 100;
+const VERSION = 9, RESPAWN = 3, DELAY = 100;
 // Raise VERSION whenever the messages between the two games or the rules of a fight change, so an old cached copy can't join a new one.
 // Health points per unit of weapon damage. A player has 100.
 const PVP = { rivet: 12, pistol: 14, shotgun: 11, sniper: 14, rail: 9.5, melee: 10, nade: 7, maul: 10, lance: 6, dome: 10, burn: 5, cast: 5, barrel: 5 };
@@ -31,9 +31,10 @@ const nameOf = src => NAMES[known(src)] || '';
 
 let main = null; // functions from main.js
 let role = null, code = '', linked = false, beat = 0, missed = 0, ready = false, foeReady = false, endTimer = 0;
+const PAUSES = 3; // per player and match
 const D = { on: false, me: 0, foe: 0, match: 0, life: 0, respawn: 0, sendT: 0, slowT: 0, hit: null, dome: null, shotHit: false, st: null, foeSt: null,
-  rules: cleanRules(), lock: -1, endAt: 0, sudden: false, pause: null, pauses: { h: 1, g: 1 } };
-const PAUSE = 60000, COUNTDOWN = 3000;
+  rules: cleanRules(), lock: -1, endAt: 0, sudden: false, pause: null, pauses: { h: PAUSES, g: PAUSES }, finale: null };
+const PAUSE = 60000, COUNTDOWN = 3000, FINALE = 4500;
 let theirRules = null, theirArena = -1; // the host's choice, as shown to the guest
 const freshStats = () => ({ shots: 0, hits: 0, kills: {}, streak: 0, best: 0, eyes: 0, taken: 0 });
 let foe = null, pend = null, pendT = 0;
@@ -98,7 +99,7 @@ function doJoin() {
 const look = () => ({ v: VERSION, name: cleanName(profile.name), attune: profile.attune, skin: profile.skin });
 function opened() {
   linked = false; missed = 0; ready = foeReady = false; stopBeat();
-  beat = setInterval(() => { net.send('beat', {}); if (++missed > 12) { net.drop(); lost(); return; } tickDuel(); if (role === 'host' && timed()) net.send('clock', { m: D.match, t: Math.round(D.endAt - performance.now()) }); }, 1000);
+  beat = setInterval(() => { net.send('beat', {}); if (++missed > (D.pause ? 75 : 12)) { net.drop(); lost(); return; } tickDuel(); if (role === 'host' && timed()) net.send('clock', { m: D.match, t: Math.round(D.endAt - performance.now()) }); }, 1000);
   net.send('hello', look());
 }
 function stopBeat() { clearInterval(beat); beat = 0; linked = false; }
@@ -129,7 +130,8 @@ function begin({ arena, match, rules }) {
   clearTimeout(endTimer);
   removeFoe(); clearEnemies(); clearDrops(); clearOverlay(); clearDome();
   Object.assign(D, { on: true, me: 0, foe: 0, match, life: 0, respawn: 0, sendT: 0, slowT: 0, hit: null, st: freshStats(), foeSt: null,
-    rules, lock: gunFor(rules, 0), endAt: performance.now() + rules.time * 60000, sudden: false, pause: null, pauses: { h: 1, g: 1 } });
+    rules, lock: gunFor(rules, 0), endAt: performance.now() + rules.time * 60000, sudden: false, pause: null, pauses: { h: PAUSES, g: PAUSES }, finale: null, last: null });
+  document.body.classList.remove('finale');
   G.halt = false; G.grav = rules.lowGrav ? 0.45 : 1;
   document.body.classList.toggle('nopowers', rules.powers === 'off');
   UI.clearKills();
@@ -152,10 +154,10 @@ function begin({ arena, match, rules }) {
 function cleanup() {
   clearTimeout(endTimer);
   D.on = false; G.duel = null; G.duelMenu = false; G.slowMul = 1; pend = null;
-  D.pause = null; D.lock = -1; G.halt = false; G.grav = 1; $('dtime').hidden = true;
+  D.pause = null; D.finale = null; P.fall = 0; D.lock = -1; G.halt = false; G.grav = 1; $('dtime').hidden = true;
   removeFoe(); clearDome(); clearAbilities(); resetSuper(); UI.clearKills();
   music(false);
-  document.body.classList.remove('duel', 'nopowers');
+  document.body.classList.remove('duel', 'nopowers', 'finale');
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
@@ -181,12 +183,13 @@ function respawnSpot() {
   return from[(Math.random() * from.length) | 0].s;
 }
 function spawn(s) {
+  const gun = D.lock >= 0 ? D.lock : D.life ? W.cur : 0; // you come back with the weapon you had
   D.life++; D.respawn = 0; D.slowT = 0; D.hit = null;
-  resetPlayer(); resetWeapons(); if (D.lock >= 0) swapTo(D.lock);
+  resetPlayer(); resetWeapons(); swapTo(gun);
   P.pos.set(s.x, 0, s.z);
   const t = foe.seen ? foe.pos : { x: 0, z: 0 };
   P.yaw = Math.atan2(s.x - t.x, s.z - t.z);
-  P.iframes = 1.5; P.crouch = 0; P.moving = false;
+  P.iframes = 1.5; P.crouch = 0; P.moving = false; P.fall = 0;
   G.deathT = 0; G.thirdT = 0; G.hurtT = 0; G.dashReq = false;
   G.state = 'play';
 }
@@ -197,6 +200,7 @@ export function died() {
   // no hit from the rival: only a crystal you set off yourself can do that
   const k = D.hit ? { src: D.hit.src, w: D.hit.w, self: false } : { src: 'barrel', w: false, self: true };
   net.send('died', { l: D.life, m: D.match, ...k });
+  D.last = { name: nameOf(k.src), eye: k.w, self: k.self };
   D.st.streak = 0;
   UI.killFeed(false, known(k.src), nameOf(k.src), k.w, k.self);
   UI.banner('You fell', (nameOf(k.src) ? nameOf(k.src) + ' · ' : '') + 'back in ' + RESPAWN + ' seconds');
@@ -228,13 +232,13 @@ export function tickDuel() {
   $('dtime').hidden = !D.rules.time;
   if (p) {
     const mineNow = p.by === mine();
-    UI.setText('dmtext', p.going ? 'The match goes on in ' + Math.max(1, Math.ceil((p.until - now) / 1000)) + '…' : (mineNow ? 'You' : look2.name || 'Your friend') + ' paused the match for both of you. ' + clockText(p.until - now) + ' left.');
-    UI.setText('dresume', 'Resume'); $('dresume').hidden = p.going || !mineNow; $('dpause').hidden = true;
+    UI.setText('dmtext', p.going ? 'The match goes on in ' + Math.max(1, Math.ceil((p.until - now) / 1000)) + '…' : (mineNow ? 'You' : look2.name || 'Your friend') + ' paused the match for both of you. ' + clockText(p.until - now) + ' left.' + (mineNow ? ' Pauses you have after this one: ' + D.pauses[p.by] + '.' : ''));
+    UI.setText('dresume', 'Resume'); $('dresume').hidden = p.going || !mineNow;
     if (role === 'host' && now >= p.until) { if (p.going) { net.send('go', { m: D.match }); go(); } else countIn(); }
     return;
   }
-  UI.setText('dmtext', 'The match goes on while this menu is open.');
-  UI.setText('dresume', 'Keep fighting'); $('dresume').hidden = false; $('dpause').hidden = !D.pauses[mine()] || G.state === 'duelover';
+  UI.setText('dmtext', D.pauses[mine()] ? 'Pausing…' : 'You have used all your pauses. The match goes on!');
+  UI.setText('dresume', 'Keep fighting'); $('dresume').hidden = false;
   if (!D.rules.time) return;
   const left = D.endAt - now;
   if (G.state !== 'duelover') UI.setText('dtime', D.sudden ? 'Next kill wins' : clockText(left));
@@ -244,13 +248,14 @@ export function tickDuel() {
     else { net.send('sudden', { m: D.match }); suddenDeath(); }
   }
 }
-// Each player can stop the match once. The guest asks, the host decides, so both always agree.
+// Opening the menu stops the match for both, a few times per player. The guest asks, the host decides, so both always agree.
 function hostPause(by) {
   if (!D.on || D.pause || G.state === 'duelover' || !D.pauses[by]) return;
   net.send('pause', { m: D.match, by }); freeze(by);
 }
+export function askPause() { if (role === 'host') hostPause('h'); else if (D.on && D.pauses.g) net.send('askpause', {}); }
 function freeze(by) {
-  D.pauses[by] = 0;
+  D.pauses[by]--;
   D.left = D.endAt - performance.now();
   D.pause = { by, until: performance.now() + PAUSE, going: false };
   G.halt = true; G.duelMenu = true; G.aim = false; main.release();
@@ -272,7 +277,12 @@ function finish() {
   const won = D.me > D.foe;
   G.state = 'duelover'; G.aim = false; G.duelMenu = false; main.release(); endSuper(); music(false);
   if (document.pointerLockElement) document.exitPointerLock();
-  UI.banner(won ? 'Victory' : 'Defeat');
+  // The last kill gets its moment: slow motion and a camera on whoever fell. No kill if the clock ended it.
+  const byKill = D.sudden || Math.max(D.me, D.foe) >= D.rules.win, k = byKill && D.last, long = k ? FINALE : 2500;
+  P.vel.set(0, 0, 0); P.moving = P.sprint = false; P.slideT = 0;
+  D.finale = k ? { t: 0, who: won ? foe : P, by: won ? P : foe, a: Math.random() < 0.5 ? 1 : -1 } : null;
+  document.body.classList.add('finale'); UI.hideMenu(false);
+  UI.banner(won ? 'Victory' : 'Defeat', !k ? 'Time is up' : [k.self ? (won ? foeName() : 'You') + ' fell to a crystal' : won ? 'You took out ' + foeName() : foeName() + ' took you out', !k.self && k.name, k.eye && 'Eye shot'].filter(Boolean).join(' · '), long);
   if (won) sfx.upgrade();
   $('dresult').textContent = won ? 'You won' : (look2.name || 'Your rival') + ' won';
   $('dfinal').textContent = D.me + ' : ' + D.foe;
@@ -280,7 +290,7 @@ function finish() {
   showSetup('dpickslot2'); showStats();
   const m = D.match;
   setTimeout(() => { if (D.on && D.match === m) { net.send('stats', { m, ...myStats() }); showStats(); } }, 0); // after the last hit is counted
-  endTimer = setTimeout(() => { if (D.on && G.state === 'duelover') UI.showCard('dover'); }, 1400);
+  endTimer = setTimeout(() => { if (D.on && G.state === 'duelover') UI.showCard('dover'); }, long);
 }
 function myStats() {
   const s = D.st, fav = Object.keys(s.kills).sort((a, b) => s.kills[b] - s.kills[a])[0] || '';
@@ -409,7 +419,7 @@ function takeLook(d) { look2 = { attune: elem(d.attune), skin: String(d.skin), n
 
 const EVENTS = {
   hit(d) {
-    if (d.l !== D.life || G.state !== 'play') return;
+    if (d.l !== D.life || G.state !== 'play' || D.pause) return;
     D.hit = { src: String(d.src), w: d.w === true }; // died() reads this if the hit is the last one
     const before = P.hp, hurt = hurtPlayer(num(d.d, 0, 200), foe.pos);
     D.st.taken += before - P.hp;
@@ -423,6 +433,7 @@ const EVENTS = {
     foe.dead = true; foe.deadLife = num(d.l, 0, 1e6); foe.burn = 0; foe.sup = null; pend = null;
     sparks(foe.c, 24, [0xff5a6a, 0xffe2a0, 0xffffff], 6, 0.8); sfx.boom(near(foe.pos) * 0.6); sfx.crit();
     if (G.state === 'play') { P.hp = Math.min(G.mods.maxHp, P.hp + 50); addAmmo(40); G.addSuper(0.1); UI.banner(foeName() + ' down', '+50 health'); }
+    D.last = { name: nameOf(d.src), eye: d.w === true, self: d.self === true };
     if (d.self !== true) {
       const s = D.st, k = known(d.src);
       if (k) s.kills[k] = (s.kills[k] || 0) + 1;
@@ -576,6 +587,10 @@ const inDome = () => { const d = D.dome; return !!d && (P.pos.x - d.x) ** 2 + (P
 // Runs every frame of a match, before your weapons fire.
 export function updateDuel(dt) {
   if (!D.on || !foe) return;
+  if (D.finale) { // nobody moves any more: land if you were in the air, and drop if you fell
+    P.pos.y = Math.max(groundUnder(P.pos.x, P.pos.z, P.pos.y), P.pos.y - dt * 9); P.onGround = true;
+    if (P.hp <= 0) P.fall = Math.min(1, P.fall + dt * 2.5);
+  }
   placeFoe(dt);
   foe.ping -= dt;
   foe.view.root.visible = foe.seen;
@@ -617,7 +632,6 @@ export function initDuel(hooks) {
     if (!D.pause) main.enter();
     else if (role === 'host') { if (D.pause.by === 'h' && !D.pause.going) countIn(); } else net.send('askresume', {});
   });
-  $('dpause').addEventListener('click', () => { if (role === 'host') hostPause('h'); else net.send('askpause', {}); });
   $('dcopy').addEventListener('click', async () => {
     const i = $('dlink'); i.select();
     try { await navigator.clipboard.writeText(i.value); } catch (e) { try { document.execCommand('copy'); } catch (e2) {} }

@@ -263,6 +263,8 @@ body.nopowers .ab,body.nopowers #super,body.nopowers #touch [data-act^=ab],body.
 #feed .you{color:var(--sky)}
 #feed .rival{color:var(--hot)}
 @media(max-width:820px){#feed{top:128px;right:10px;font-size:13px}}
+/* the last kill: only the score, the feed and the banner stay */
+body.finale :is(#vitals,#arms,#abil,#cross,#charge,#hit,#hurt,#dmgdir,#scope,#map){display:none}
 /* icons */
 .ic{height:22px;width:22px;display:block;flex:none}
 .ic.gun{width:48px;height:20px}

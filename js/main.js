@@ -19,7 +19,7 @@ import { updateAvatar, setLook } from './avatar.js';
 import { heightAt, groundUnder } from './level.js';
 import { ELEMENTS } from './core.js';
 import { updateAssist, resetAssist, looked } from './assist.js';
-import { initDuel, updateDuel, sendDuel, tickDuel, died as duelDied } from './duel.js';
+import { initDuel, updateDuel, sendDuel, tickDuel, askPause, died as duelDied } from './duel.js';
 
 // ---------- upgrades and daily modifiers ----------
 const UPGRADES = [
@@ -197,7 +197,7 @@ function chooseUpgrade(i) {
   resume();
 }
 
-// In a duel the match keeps running behind the menu.
+// In a duel the menu pauses the match for both, until your pauses are used up.
 const live = () => G.state === 'play' && !G.duelMenu && !G.halt;
 function pause() {
   if (G.duel) {
@@ -206,6 +206,7 @@ function pause() {
     for (const k in G.keys) G.keys[k] = false;
     if (document.pointerLockElement) document.exitPointerLock();
     UI.showCard('dmenu');
+    askPause();
     return;
   }
   if (G.state !== 'play') return;
@@ -417,6 +418,24 @@ function clearTo(from, to) {
 function setFov(target, dt) {
   if (Math.abs(camera.fov - target) > 0.05) { camera.fov += (target - camera.fov) * Math.min(1, dt * 10 + 0.01); camera.updateProjectionMatrix(); }
 }
+// the end of a duel: circle whoever fell, starting from the side of the one who got them
+function finaleCamera(dt, f) {
+  updateAvatar(dt, 'third');
+  if (!f.t) f.from = Math.atan2(f.by.pos.x - f.who.pos.x, f.by.pos.z - f.who.pos.z) + f.a * 0.5;
+  f.t += dt;
+  chest.set(f.who.pos.x, f.who.pos.y + 0.8, f.who.pos.z);
+  head.set(f.who.pos.x, f.who.pos.y + 1.5, f.who.pos.z);
+  const base = f.from + (reduceMotion ? 0 : f.a * f.t * 0.35);
+  // if a wall is in the way, look from another side, and stay there
+  for (const o of f.side === undefined ? [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI] : [f.side]) {
+    tpPos.set(head.x + Math.sin(base + o) * 4.2, head.y + 1, head.z + Math.cos(base + o) * 4.2);
+    if (clearTo(head, tpPos) > 0.85) { f.side = o; break; }
+  }
+  if (f.side === undefined) f.side = 0;
+  camera.position.copy(tpPos);
+  lookM.lookAt(tpPos, chest, UPV); camera.quaternion.setFromRotationMatrix(lookM);
+  setFov(60, 1);
+}
 function updateCamera(dt) {
   if (G.state === 'menu') {
     // frame your Wayfarer on the right, the Choir behind
@@ -427,6 +446,7 @@ function updateCamera(dt) {
     setFov(55, 1);
     return;
   }
+  if (G.duel && G.duel.finale) { finaleCamera(dt, G.duel.finale); return; }
   if (G.state === 'over' || G.state === 'dead') G.deathT = Math.min(1, G.deathT + dt * 1.6);
   // third person while a super is cast, and while a maul or lance is out
   const want = SU.active && (SU.castT > 0 || SU.active.id !== 'dome') && G.state !== 'over' ? 1 : 0;
@@ -476,6 +496,7 @@ function frame(now) {
   let dt = raw;
   if (G.duel) G.hitStop = 0; // a shared match can't slow down for one player
   if (G.hitStop > 0) { G.hitStop -= raw; dt = raw * 0.05; }
+  if (G.duel && G.duel.finale && G.duel.finale.t < 0.9 && !reduceMotion) dt = raw * 0.35; // the match is over, so slow motion is fine
   const playing = G.state === 'play', dueling = !!G.duel;
   if (dueling) tickDuel();
   if (G.state !== 'paused' && G.state !== 'upgrade' && !G.halt) {

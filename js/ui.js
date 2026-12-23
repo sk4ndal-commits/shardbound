@@ -12,13 +12,13 @@ import { TILE, drawMap } from './minimap.js';
 import { RARITY, PERKS, BASE_NAMES, equipped } from './loot.js';
 
 let bannerTimer = 0;
-export function banner(title, sub) {
+export function banner(title, sub, ms) {
   const b = $('banner');
   b.textContent = title;
   if (sub) { const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); }
   b.classList.add('show');
   clearTimeout(bannerTimer);
-  bannerTimer = setTimeout(() => b.classList.remove('show'), sub ? 2600 : 1700);
+  bannerTimer = setTimeout(() => b.classList.remove('show'), ms || (sub ? 2600 : 1700));
 }
 
 export function showCard(kind) {
