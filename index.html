@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Shardbound</title>
+<meta name="claude:search" content="Shardbound, a space-fantasy first-person looter shooter in the browser. Fight waves of the Hollow Choir, who walk the ground, take cover, peek, dodge and charge, arrive through portals and drop barges, and their boss the Hymnwarden, whose ward breaks only when you destroy its three Choir Bells, in alien ruins with terraces, stairs and glowing runes under a giant planet and a ringed moon. You see your own gloved hands on the gun with real reloads and iron sights, and your caped Wayfarer on the menu and from behind during supers. Sprint, slide, crouch, climb ledges, recoil patterns and a crosshair that opens up as you fire. Five weapons whose loot cores drop in rarities from common to mythic with random perks and Spark, Flare or Null elements that shatter matching shields; supers (storm maul, sun lance, null dome), melee, double jump and glide, healing rift, barrier, smoke and element grenades, damage numbers, enemy health bars, a glow effect, roguelite upgrades after every wave, daily challenge and a shared high-score table. Formerly Scrapyard Sweep.">
+<link rel="artifact-thumbnail" href="thumb.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<canvas id="fx2d" aria-hidden="true"></canvas>
+
+<div id="hud">
+  <div id="top">
+    <span class="plate" id="dscore">You <b id="dme">0</b> : <b id="dfoe">0</b> Rival</span>
+    <span class="plate">Wave <b id="wave">1</b></span>
+    <span class="plate"><b id="left">0</b> left</span>
+    <span class="plate">Score <b id="score">0</b> <em id="combo"></em></span>
+  </div>
+  <div id="boss" hidden><div id="bossname">The Hymnwarden</div><div id="bossbar"><i id="bosshp"></i><i id="bossward"></i></div></div>
+  <div id="scope" hidden></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div>
+  <svg id="charge" viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="4"/><circle id="chargearc" cx="30" cy="30" r="24" fill="none" stroke="#6fd3ff" stroke-width="4" stroke-dasharray="151" stroke-dashoffset="151" transform="rotate(-90 30 30)"/></svg>
+  <svg id="hit" viewBox="0 0 34 34" stroke-width="3.5" stroke-linecap="round"><path d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/></svg>
+  <div id="hurt"></div>
+  <div id="dmgdir"><i></i></div>
+  <div id="banner"></div>
+  <div id="vitals" class="plate">
+    <div class="lbl">Health</div>
+    <div class="big"><span id="hp">100</span><small> / <span id="maxhp">100</span></small></div>
+    <div id="bar"><i id="hpbar"></i></div>
+    <div id="dash"><i id="dashbar"></i></div>
+  </div>
+  <div id="abil"></div>
+  <div id="loot"></div>
+  <div id="arms" class="plate">
+    <div id="slots"></div>
+    <div id="wname"></div>
+    <div class="big"><span id="ammo">12</span> <small>/ <span id="res">60</span></small></div>
+    <div id="rel"></div>
+  </div>
+</div>
+
+<div id="touch" hidden>
+  <div id="stick"><i id="knob"></i></div>
+  <div id="tbtns">
+    <button data-act="fire" class="tb big">Fire</button>
+    <button data-act="jump" class="tb">Jump</button>
+    <button data-act="dash" class="tb">Dash</button>
+    <button data-act="slide" class="tb">Slide</button>
+    <button data-act="reload" class="tb">Reload</button>
+    <button data-act="swap" class="tb">Swap</button>
+    <button data-act="aim" class="tb">Aim</button>
+    <button data-act="ab0" class="tb">Rift</button>
+    <button data-act="ab1" class="tb">Barrier</button>
+    <button data-act="ab2" class="tb">Smoke</button>
+    <button data-act="ab3" class="tb">Grenade</button>
+    <button data-act="melee" class="tb">Melee</button>
+    <button data-act="super" class="tb">Super</button>
+  </div>
+  <button data-act="pause" class="tb" id="tpause" aria-label="Pause">II</button>
+</div>
+
+<div id="menu" class="on">
+  <div class="card" id="start">
+    <h1>Shardbound</h1>
+    <p class="tagline">A ruin under a broken sky</p>
+    <nav class="tabs" id="tabs">
+      <button data-tab="play" class="on">Play</button>
+      <button data-tab="gear">Loadout</button>
+      <button data-tab="shop">Shop</button>
+      <button data-tab="board">Scores</button>
+      <button data-tab="opts">Settings</button>
+    </nav>
+    <section id="tab-play">
+      <p>The Hollow Choir sings in the old ruins. Silence them wave by wave, pick an upgrade after each one, and face the Hymnwarden every fifth wave. Enemies drop weapon cores; the good ones are yours to keep.</p>
+      <div class="sub">Arena</div>
+      <div id="arenas" class="pick"></div>
+      <div class="row"><button id="go">Start run</button><button id="daily" class="alt">Daily challenge</button><button id="duelgo" class="alt">Duel a friend</button></div>
+      <p class="note" id="dailynote"></p>
+      <details>
+        <summary>Controls</summary>
+        <div class="keys">
+          <span>Move</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+          <span>Look</span><span>Mouse, or <kbd>←</kbd><kbd>→</kbd></span>
+          <span>Shoot</span><span>Left click. The rail charges while held and fires on release.</span>
+          <span>Aim</span><span>Right click. The sniper zooms in through its scope.</span>
+          <span>Weapons</span><span><kbd>1</kbd> rivet gun <kbd>2</kbd> pistol <kbd>3</kbd> shotgun <kbd>4</kbd> sniper <kbd>5</kbd> rail, or the wheel</span>
+          <span>Abilities</span><span><kbd>Q</kbd> healing rift <kbd>E</kbd> barrier <kbd>F</kbd> smoke orb <kbd>G</kbd> grenade</span>
+          <span>Super</span><span><kbd>V</kbd> when the meter is full. Kills charge it.</span>
+          <span>Melee</span><span><kbd>X</kbd> or middle click</span>
+          <span>Jump</span><span><kbd>Space</kbd>, again in the air to double jump, hold to glide. Rune pads launch you up.</span>
+          <span>Sprint</span><span>Hold <kbd>Shift</kbd> while moving forward. Shooting or aiming stops it.</span>
+          <span>Dash</span><span><kbd>Alt</kbd>, or tap <kbd>Shift</kbd> twice. You can't be hit mid-dash.</span>
+          <span>Slide</span><span><kbd>C</kbd> while sprinting. Otherwise hold <kbd>C</kbd> to crouch.</span>
+          <span>Climb</span><span>Jump at a ledge and keep moving forward to pull yourself up.</span>
+          <span>Reload</span><span><kbd>R</kbd></span>
+          <span>Pause</span><span><kbd>Esc</kbd></span>
+        </div>
+        <p class="note">Shoot the head or glowing eye for double damage. The Choir hides behind monoliths and peeks out to shoot, so flank them or flush them out with a grenade. A Bulwark that charges into a wall is stunned and takes extra damage. Orange crystals explode. Shields come in three elements: Spark (blue), Flare (orange) and Null (violet). Hit one with its own element and it shatters three times as fast and bursts. Explosions go around Warden shields. The Choir can't see you through a barrier or smoke.</p>
+      </details>
+      <p class="note">Best <b id="best">0</b> · Shards <b id="scrap1">0</b></p>
+    </section>
+    <section id="tab-gear" hidden>
+      <div class="sub">Super</div>
+      <div id="supers" class="pick"></div>
+      <p class="note">Your super sets your attunement: your melee, grenade, barrier, rift and smoke take on its element.</p>
+      <div class="sub">Weapon cores <small class="note" id="vaultcount"></small></div>
+      <div id="vault"></div>
+    </section>
+    <section id="tab-shop" hidden>
+      <p>You have <b id="scrap2">0</b> shards. Every run earns 1 shard per 40 points, and breaking down spare cores earns more.</p>
+      <div id="shop"></div>
+    </section>
+    <section id="tab-board" hidden>
+      <div class="seg" id="seg"><button data-b="all" class="on">All time</button><button data-b="daily">Today's challenge</button></div>
+      <ol id="rows"></ol>
+      <p class="note" id="boardnote">Loading scores…</p>
+    </section>
+    <section id="tab-opts" hidden>
+      <div id="opts">
+        <label class="opt"><span>Mouse sensitivity <b id="v-sens"></b></span><input type="range" id="o-sens" min="0.3" max="3" step="0.05"></label>
+        <label class="opt"><span>Field of view <b id="v-fov"></b></span><input type="range" id="o-fov" min="60" max="110" step="1"></label>
+        <label class="opt"><span>Sound volume <b id="v-vol"></b></span><input type="range" id="o-vol" min="0" max="100" step="1"></label>
+        <label class="opt"><span>Music volume <b id="v-music"></b></span><input type="range" id="o-music" min="0" max="100" step="1"></label>
+        <label class="opt check"><input type="checkbox" id="o-glow"> Glow effect (turn off if the game runs slowly)</label>
+      </div>
+    </section>
+  </div>
+
+  <div class="card" id="paused" hidden>
+    <h2>Paused</h2>
+    <p class="stat">Wave <b id="pw">1</b> · Score <b id="ps">0</b></p>
+    <div id="picks"></div>
+    <div id="optsSlot"></div>
+    <div class="row"><button id="resume">Resume</button><button id="quit" class="alt">Quit run</button></div>
+  </div>
+
+  <div class="card" id="duel" hidden>
+    <h2>Duel</h2>
+    <p id="dstat" role="status"></p>
+    <div id="dlinkrow" hidden>
+      <input id="dlink" type="text" readonly aria-label="Invite link">
+      <button id="dcopy">Copy link</button>
+    </div>
+    <p class="note" id="dlocal" hidden>This link only works on this computer. To play with a friend, put the game online first.</p>
+    <p class="note" id="darena"></p>
+    <p class="note">Everyone fights with standard weapons: cores keep their element, but rarity and perks don't count. Your super comes from the Loadout tab. You connect directly, so your friend's browser can see your IP address.</p>
+    <div class="row"><button id="dstart" hidden>Start duel</button><button id="djoin" hidden>Join duel</button><button id="dretry" hidden>Try again</button><button id="dcancel" class="alt">Back to menu</button></div>
+  </div>
+
+  <div class="card" id="dmenu" hidden>
+    <h2>Duel</h2>
+    <p>The match goes on while this menu is open.</p>
+    <div id="optsSlot2"></div>
+    <div class="row"><button id="dresume">Keep fighting</button><button id="dleave" class="alt">Leave duel</button></div>
+  </div>
+
+  <div class="card" id="dover" hidden>
+    <h2 id="dresult">You won</h2>
+    <p class="stat"><b id="dfinal"></b></p>
+    <p class="note" id="dagain" role="status"></p>
+    <div class="row"><button id="drematch">Rematch</button><button id="dquit" class="alt">Leave</button></div>
+  </div>
+
+  <div class="card wide" id="upgrade" hidden>
+    <h2 id="uptitle">Wave cleared</h2>
+    <p>Pick an upgrade. Keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> work too.</p>
+    <div id="cards"></div>
+  </div>
+
+  <div class="card" id="over" hidden>
+    <h2>You fell</h2>
+    <p class="stat">Wave <b id="fw">1</b> · <b id="fs">0</b> points</p>
+    <p id="earn"></p>
+    <div id="runloot"></div>
+    <p class="note" id="subnote"></p>
+    <div class="row"><button id="again">Run again</button><button id="tomenu" class="alt">Menu</button></div>
+    <p class="note">Best score: <b id="best2">0</b></p>
+  </div>
+</div>
+
+<div id="loading">Waking the ruins…</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
