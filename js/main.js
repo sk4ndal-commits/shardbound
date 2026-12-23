@@ -18,6 +18,7 @@ import { render, resizeGlow } from './glow.js';
 import { updateAvatar, setLook } from './avatar.js';
 import { heightAt, groundUnder } from './level.js';
 import { ELEMENTS } from './core.js';
+import { updateAssist, resetAssist, looked } from './assist.js';
 import { initDuel, updateDuel, sendDuel, died as duelDied } from './duel.js';
 
 // ---------- upgrades and daily modifiers ----------
@@ -337,7 +338,8 @@ document.addEventListener('pointerlockchange', () => {
 document.addEventListener('pointerlockerror', () => { fallback = true; });
 document.addEventListener('mousemove', e => {
   if (!live() || !(locked || fallback)) return;
-  const s = 0.0022 * profile.settings.sens * camera.fov / profile.settings.fov;
+  const s = 0.0022 * profile.settings.sens * camera.fov / profile.settings.fov * G.aimSlow;
+  looked();
   P.yaw -= e.movementX * s;
   P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - e.movementY * s));
 });
@@ -479,7 +481,8 @@ function frame(now) {
     G.time += dt;
     if (playing) {
       if (G.touch.lx || G.touch.ly) {
-        const s = 0.005 * profile.settings.sens * camera.fov / profile.settings.fov;
+        const s = 0.005 * profile.settings.sens * camera.fov / profile.settings.fov * G.aimSlow;
+        looked();
         P.yaw -= G.touch.lx * s;
         P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - G.touch.ly * s));
         G.touch.lx = G.touch.ly = 0;
@@ -493,6 +496,7 @@ function frame(now) {
     }
     if (playing && !dueling) { updateDrops(dt); updateWaves(dt); }
     if (dueling) updateDuel(dt);
+    if (G.state === 'play') updateAssist(dt); else resetAssist();
     updateCamera(dt);
     camera.updateMatrixWorld();
     if (G.state === 'play') updateWeapons(dt, firing || G.touch.fire);

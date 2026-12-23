@@ -16,8 +16,8 @@ import { initAudio, sfx, sfxAt, music } from './audio.js';
 import * as UI from './ui.js';
 import * as net from './net.js';
 
-const VERSION = 4, WIN = 10, RESPAWN = 3, DELAY = 100;
-// Raise VERSION whenever the messages between the two games change, so an old cached copy can't join a new one.
+const VERSION = 5, WIN = 10, RESPAWN = 3, DELAY = 100;
+// Raise VERSION whenever the messages between the two games or the rules of a fight change, so an old cached copy can't join a new one.
 // Health points per unit of weapon damage. A player has 100.
 const PVP = { rivet: 12, pistol: 14, shotgun: 11, sniper: 14, rail: 9.5, melee: 10, nade: 7, maul: 10, lance: 6, dome: 10, burn: 5, cast: 5, barrel: 5 };
 const REGEN = { wait: 5, rate: 12 }; // seconds without being hit, then health per second
