@@ -100,12 +100,54 @@ h1,h2,#banner,#bossname{font-family:"Cinzel","Chakra Petch",serif;letter-spacing
 /* touch */
 #touch{position:fixed;inset:0;pointer-events:none}
 #touch[hidden]{display:none}
-#stick{position:absolute;left:24px;bottom:120px;width:130px;height:130px;border-radius:50%;background:rgba(13,11,26,.35);border:1px solid rgba(232,196,119,.5)}
-#knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(232,196,119,.75)}
-#tbtns{position:absolute;right:12px;bottom:110px;display:grid;grid-template-columns:repeat(4,56px);gap:6px;pointer-events:auto}
-.tb{pointer-events:auto;min-height:52px!important;padding:4px!important;font-size:13px!important;background:rgba(13,11,26,.55)!important;border:1px solid rgba(232,196,119,.6)!important;color:#fff!important}
-.tb.big{grid-column:span 4;min-height:68px!important;background:rgba(184,144,74,.7)!important}
-#tpause{position:absolute;top:10px;right:10px;width:52px}
+#stick{position:absolute;left:12px;bottom:20px;width:110px;height:110px;border-radius:50%;background:rgba(13,11,26,.35);border:1px solid rgba(232,196,119,.5)}
+#knob{position:absolute;left:32px;top:32px;width:44px;height:44px;border-radius:50%;background:rgba(232,196,119,.75)}
+#tbtns .tb{position:absolute;width:48px;height:48px;border-radius:50%;overflow:hidden;display:grid;place-items:center}
+.tb{pointer-events:auto;min-height:0!important;padding:0!important;font-size:13px!important;background:rgba(13,11,26,.5)!important;border:1px solid rgba(232,196,119,.55)!important;color:#fff!important}
+.tb:active{background:rgba(232,196,119,.45)!important}
+.tb i{position:absolute;left:0;right:0;bottom:0;height:var(--f,0);background:rgba(0,0,0,.62)}
+.tb span{position:relative}
+.tb .ic{width:24px;height:24px}
+#t-swap .ic{width:38px;height:16px}
+#tbtns #t-fire{right:20px;bottom:20px;width:84px;height:84px;background:rgba(184,144,74,.6)!important}
+#t-fire .ic{width:36px;height:36px}
+#t-aim.on{border-color:var(--sky)!important;color:var(--sky)!important}
+#t-super i{background:var(--e);opacity:.55}
+#t-super.ready{border-color:var(--e)!important;box-shadow:0 0 14px var(--e)}
+#t-reload{right:126px;bottom:30px}
+#t-aim{right:114px;bottom:82px}
+#t-jump{right:75px;bottom:118px}
+#t-swap{right:23px;bottom:125px}
+#t-slide{right:184px;bottom:28px}
+#t-dash{right:177px;bottom:83px}
+#t-melee{right:150px;bottom:132px}
+#t-ab3{right:107px;bottom:167px}
+#t-super{right:53px;bottom:183px}
+/* above the stick */
+#t-ab0{left:12px;bottom:146px}#t-ab1{left:66px;bottom:146px}#t-ab2{left:120px;bottom:146px}
+#touchkeys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:10px 0 14px;font-size:14px}
+#touchkeys[hidden]{display:none}
+#touchkeys span{display:flex;align-items:center;gap:10px}
+#touchkeys .ic{width:24px;height:22px}
+/* on phones the corners belong to your thumbs: health and ammo move to the top */
+body.touch #abil,body.touch #slots{display:none}
+body.touch #vitals,body.touch #arms{top:10px;bottom:auto;padding:5px 10px;width:auto;min-width:0}
+body.touch #vitals{left:10px}
+body.touch #arms{right:70px}
+body.touch #vitals .lbl{display:none}
+body.touch #vitals .big,body.touch #arms .big{font-size:22px;line-height:1.1}
+body.touch #vitals small,body.touch #arms small{font-size:13px}
+body.touch #bar{width:104px;height:7px;margin-top:4px}
+body.touch #dash{width:104px}
+body.touch #wname{font-size:11px;min-height:0;line-height:1.3;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.touch #rel{font-size:11px;min-height:14px;line-height:1.2}
+body.touch #top{font-size:13px;gap:5px}
+body.touch #top .plate{padding:4px 9px}
+body.touch #top #dscore,body.touch #top #dtime{font-size:15px}
+body.touch #dscore span{max-width:84px;display:inline-block;vertical-align:bottom}
+body.touch #loot{top:112px;bottom:auto;left:10px;width:min(210px,50vw)}
+body.touch #feed{top:84px;right:10px;font-size:13px}
+#tpause{position:absolute;top:10px;right:10px;width:48px;height:48px}
 
 /* menus */
 #menu{position:fixed;inset:0;display:none;align-items:center;justify-items:start;padding:16px 16px 16px max(16px,6vw);background:linear-gradient(90deg,rgba(8,6,18,.75),rgba(8,6,18,.05) 75%)}
@@ -226,3 +268,4 @@ body.nopowers .ab,body.nopowers #super,body.nopowers #touch [data-act^=ab],body.
 @media(max-width:820px){#abil .ic{width:17px;height:17px}#super .ic{width:20px;height:20px}}
 #dpick button:hover,#arenas button:hover{background:rgba(232,196,119,.2)}
 #duel .row,#dover .row{position:sticky;bottom:-26px;margin:0 -28px -26px;padding:14px 28px 26px;background:#131022;border-top:1px solid var(--line)}
+@media(orientation:portrait){#t-ab0,#t-ab1,#t-ab2{bottom:192px}body.touch #top{top:76px;padding:0 10px}body.touch #boss{top:112px}body.touch #loot{top:150px}body.touch #feed{top:116px}}

@@ -50,19 +50,19 @@
 <div id="touch" hidden>
   <div id="stick"><i id="knob"></i></div>
   <div id="tbtns">
-    <button data-act="fire" class="tb big">Fire</button>
-    <button data-act="jump" class="tb">Jump</button>
-    <button data-act="dash" class="tb">Dash</button>
-    <button data-act="slide" class="tb">Slide</button>
-    <button data-act="reload" class="tb">Reload</button>
-    <button data-act="swap" class="tb">Swap</button>
-    <button data-act="aim" class="tb">Aim</button>
-    <button data-act="ab0" class="tb">Rift</button>
-    <button data-act="ab1" class="tb">Barrier</button>
-    <button data-act="ab2" class="tb">Smoke</button>
-    <button data-act="ab3" class="tb">Grenade</button>
-    <button data-act="melee" class="tb">Melee</button>
-    <button data-act="super" class="tb">Super</button>
+    <button data-act="fire" class="tb" id="t-fire" aria-label="Fire"></button>
+    <button data-act="reload" class="tb" id="t-reload" aria-label="Reload"></button>
+    <button data-act="aim" class="tb" id="t-aim" aria-label="Aim"></button>
+    <button data-act="jump" class="tb" id="t-jump" aria-label="Jump"></button>
+    <button data-act="swap" class="tb" id="t-swap" aria-label="Next weapon"></button>
+    <button data-act="slide" class="tb" id="t-slide" aria-label="Slide or crouch"></button>
+    <button data-act="dash" class="tb" id="t-dash" aria-label="Dash"></button>
+    <button data-act="melee" class="tb" id="t-melee" aria-label="Melee"></button>
+    <button data-act="ab3" class="tb" id="t-ab3" aria-label="Grenade"></button>
+    <button data-act="super" class="tb" id="t-super" aria-label="Super"></button>
+    <button data-act="ab0" class="tb" id="t-ab0" aria-label="Healing rift"></button>
+    <button data-act="ab1" class="tb" id="t-ab1" aria-label="Barrier"></button>
+    <button data-act="ab2" class="tb" id="t-ab2" aria-label="Smoke orb"></button>
   </div>
   <button data-act="pause" class="tb" id="tpause" aria-label="Pause">II</button>
 </div>
@@ -86,6 +86,7 @@
       <p class="note" id="dailynote"></p>
       <details>
         <summary>Controls</summary>
+        <div id="touchkeys" hidden></div>
         <div class="keys">
           <span>Move</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
           <span>Look</span><span>Mouse, or <kbd>←</kbd><kbd>→</kbd></span>

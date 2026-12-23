@@ -1,5 +1,5 @@
 // HUD and menus. Text from the shared board is set with textContent only.
-import { $, G, ELEMENTS, camera } from './core.js';
+import { $, G, ELEMENTS, camera, clamp, isTouch } from './core.js';
 import { P, dashMax } from './player.js';
 import { W, WEAPONS, SKINS, scoped, item } from './weapons.js';
 import { ABILITIES, AB, cdMax } from './abilities.js';
@@ -43,6 +43,19 @@ const css = (id, prop, v) => {
 };
 let slotKey = null, superKey = '';
 
+// the phone buttons show the current gun, cooldowns and the super's charge
+function touchHud(sd, ready) {
+  const gun = WEAPONS[W.cur].id;
+  if (cache.tgun !== gun) { cache.tgun = gun; $('t-swap').lastChild.innerHTML = icon(gun); }
+  if (cache.tsuper !== sd.id) { cache.tsuper = sd.id; $('t-super').lastChild.innerHTML = icon(sd.id); }
+  const fill = (id, f, on) => { css(id, '--f', (clamp(f, 0, 1) * 100).toFixed(0) + '%'); $(id).classList.toggle('ready', on); };
+  ABILITIES.forEach((a, i) => fill('t-ab' + i, AB.cd[i] / cdMax(i), AB.cd[i] <= 0));
+  fill('t-melee', SU.meleeCd / (MELEE_CD * G.mods.meleeCd), SU.meleeCd <= 0);
+  fill('t-super', SU.active ? SU.t / SU.active.dur : SU.charge, ready || !!SU.active);
+  css('t-super', '--e', ELEMENTS[sd.element].css);
+  fill('t-dash', P.dashCd / dashMax(), P.dashCd <= 0);
+  $('t-aim').classList.toggle('on', G.aim);
+}
 export function updateHud(dt) {
   if (!$('abil').children.length) {
     const ab = i => `<div class="ab" id="ab${i}" title="${ABILITIES[i].full}"><i></i><b>${ABILITIES[i].key}</b>${icon(ABILITIES[i].id, ABILITIES[i].full)}</div>`;
@@ -94,6 +107,7 @@ export function updateHud(dt) {
   $('super').classList.toggle('active', !!SU.active);
   if (superKey !== sd.id) { superKey = sd.id; $('superic').innerHTML = icon(sd.id, sd.name); $('super').title = sd.name; }
   text('supert', SU.active ? Math.ceil(Math.min(SU.t, SU.active.dur)) + 's' : '');
+  if (isTouch) touchHud(sd, ready);
   css('meleefill', 'height', (SU.meleeCd / (MELEE_CD * G.mods.meleeCd) * 100).toFixed(0) + '%');
   $('melee').classList.toggle('ready', SU.meleeCd <= 0);
   css('melee', '--e', ELEMENTS[sd.element].css);
